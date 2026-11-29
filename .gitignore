@@ -54,3 +54,11 @@ Desktop.ini
 
 # Local-only assets and scratch maps. Keep shared gameplay assets outside this folder.
 /Content/LocalOnly/
+
+
+# Large local marketplace environment pack (1.9 GB, avoid exceeding Git LFS quota)
+/Content/StarterBundle/
+
+# Python bytecode caches (e.g. plugin scripts)
+__pycache__/
+*.pyc

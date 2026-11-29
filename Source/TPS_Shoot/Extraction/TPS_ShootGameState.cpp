@@ -63,8 +63,8 @@ void ATPS_ShootGameState::SetObjectiveCarrier(ATPS_ShootCharacter* NewCarrier)
 
 void ATPS_ShootGameState::SetCountdownEndServerTime(float NewEndServerTime)
 {
-	if (!HasAuthority()) { return; };
-	ExtractionEndServerTime = NewEndServerTime;
+	if (!HasAuthority()) { return; }
+	CountdownEndServerTime = NewEndServerTime;
 }
 
 void ATPS_ShootGameState::SetExtractionWindow(float NewEndServerTime, float NewHoldDuration)
