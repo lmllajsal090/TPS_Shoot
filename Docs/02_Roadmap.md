@@ -14,17 +14,23 @@
 
 ---
 
-### Phase 2：类三角洲「搜-打-撤」核心玩法闭环
-> 详细设计见：[Docs/Specs/01_Extraction_Loop.md](Specs/01_Extraction_Loop.md)
+### Phase 2：轻量级「搜-打-撤」核心玩法闭环（C++ 已完成，待蓝图资产/HUD 装配与 PIE 验收）
+> 详细设计见：[Docs/Specs/01_Extraction_Loop.md](Specs/01_Extraction_Loop.md) ｜ 类职责与调用链速查：[Docs/04_Extraction_Dispatch_Guide.md](04_Extraction_Dispatch_Guide.md)
 
-- [ ] **M2.1 对局阶段机与 GameState 同步**
-  - 新增 `ATPS_ShootGameState`（继承 `AGameStateBase`）同步对局阶段（`Exploring` -> `CountdownActive` -> `Extracting` -> `Extracted` / `Failed`）、目标持有人与时间戳倒计时
-  - 完善 `ATPS_ShootGameMode`：全队阵亡/超时失败判定、撤离成功结算、断线掉落兜底与一键重开流程
-- [ ] **M2.2 核心高价值目标物：「以太之心（Aether Core）」**
-  - `AAetherCoreActor`：支持 `E` 键交互拾取（`ServerInteract` 原子校验防抢拾竞态）、拾取后触发全局倒计时、持有人阵亡/断线自动在原地贴地掉落
-- [ ] **M2.3 撤离点系统与极简撤离 UI**
-  - `AExtractionZone`：校验持有人进入撤离区 -> 启动服务端权威撤离读条（可配置时长）-> 读条归零全队撤离胜利
-  - 极简 HUD 扩展：任务目标提示条 + 全局倒计时/撤离进度条 + 胜利/失败结算弹窗（v2 再加撤离期间敌人加强/增援）
+- [x] **M2.1 数据模型、统一交互接口与轻量背包（C++）**
+  - `ExtractionTypes.h`、`ULootItemDataAsset`、`IInteractableInterface`
+  - `ULootInventoryComponent`（`LootItems` 采用 `COND_OwnerOnly` 复制、总价值汇总、阵亡导出与 `OnInventoryUpdated` 委托）
+- [x] **M2.2 物资箱/舔包、顶级大金「以太之心」与撤离区（C++）**
+  - `ALootContainerActor`（地图箱与阵亡掉落包复用，内容仅服务端持有防透视）
+  - `AAetherCoreActor`（服务端防双人抢拾 + `SetReplicateMovement(true)` 向下射线贴地掉落）
+  - `AExtractionZone`（仅服务端 `ECC_Pawn` 追踪圈内存活玩家）
+- [x] **M2.3 对局权威裁判、时间戳 GameState 与角色交互读条（C++）**
+  - `ATPS_ShootGameState`（继承 `AGameStateBase`，截止时间戳零高频发包 + 本地插值剩余秒数/进度）
+  - `ATPS_ShootGameMode`（`EvaluateExtractionState()` 统一裁决、双模式撤离配置、`Logout`/阵亡掉包防死局、`ServerTravel` 重开）
+  - `ATPS_ShootCharacter`（本地 0.1s 球形探测 + 按住 `E` 服务端权威读条 RPC + 死亡上报）
+- [ ] **M2.4 编辑器资产装配、极简搜打撤 HUD 与双人 PIE 闭环验收**
+  - 创建 `DA_Loot_*`、`BP_LootCrate`、`BP_DeathCrate`、`BP_AetherCore`、`BP_ExtractionZone`、`IA_Interact`（`E` 键）并摆入 `Lvl_SciFiExtraction`
+  - 极简 HUD 接入（交互提示/读条、携带总价值、全局倒计时/撤离进度条、胜负结算总价值 + 重开按钮）与 2-Player Listen Server 联调验收
 
 ---
 

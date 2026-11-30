@@ -26,6 +26,7 @@ class AWeaponBase;
 struct FInputActionValue;
 class UHealthComponent;
 class UHitFeedbackComponent;
+class ULootInventoryComponent;
 class UAnimMontage;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -56,6 +57,23 @@ public:
 	UFUNCTION(BlueprintPure, Category = "HitFeedback")
 	UHitFeedbackComponent* GetHitFeedbackComponent() const { return HitFeedbackComponent; }
 
+	UFUNCTION(BlueprintPure, Category = "Loot")
+	ULootInventoryComponent* GetLootInventoryComponent() const { return LootInventoryComponent; }
+
+	/** 当前准星/身边可交互目标的 HUD 提示文案（无目标时返回空文本） */
+	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
+	FText GetFocusedInteractPrompt() const;
+
+	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
+	bool HasFocusedInteractable() const { return FocusedInteractable.IsValid(); }
+
+	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
+	bool IsInteracting() const { return bIsLocallyInteracting; }
+
+	/** 当前交互读条进度（0.0 ~ 1.0），供 HUD 读条控件直接读取 */
+	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
+	float GetInteractProgress() const;
+
 	UFUNCTION(BlueprintPure, Category = "Combat|Animation")
 	bool ShouldPlayReloadAnimation() const;
 	
@@ -85,6 +103,7 @@ public:
 	
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void PawnClientRestart() override;
 	
 	// 蓝图里选择开局生成哪一种武器
 	
@@ -140,6 +159,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UHitFeedbackComponent> HitFeedbackComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<ULootInventoryComponent> LootInventoryComponent;
 	
 	/** Camera boom positioning the camera behind the character */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
@@ -171,6 +193,16 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> ReloadAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Extraction|Interact", meta = (ClampMin = "50.0"))
+	float InteractDetectRadius = 260.f;
+
+	/** 本地客户端探测附近可交互物的刷新间隔（秒） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Extraction|Interact", meta = (ClampMin = "0.02"))
+	float InteractDetectInterval = 0.1f;
 
 	// 开局时生成并放入备用槽的武器
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
@@ -242,5 +274,33 @@ protected:
 	
 	UFUNCTION(Server, Reliable)
 	void ServerReload();
+
+	// ==================== 搜打撤交互系统（客户端探测 + 服务端权威读条） ====================
+
+	void StartInteract();
+	void StopInteract();
+	void EnsureInteractDetectTimerStarted();
+	void RefreshFocusedInteractable();
+	void CancelLocalInteraction();
+	void CancelAllInteractions();
+
+	UFUNCTION(Server, Reliable)
+	void ServerStartInteract(AActor* TargetActor);
+
+	UFUNCTION(Server, Reliable)
+	void ServerCancelInteract();
+
+	void HandleServerInteractComplete();
+
+	TWeakObjectPtr<AActor> FocusedInteractable;
+	TWeakObjectPtr<AActor> LocalInteractingTarget;
+	bool bIsLocallyInteracting = false;
+	float LocalInteractStartTime = 0.f;
+	float LocalInteractDuration = 0.f;
+
+	TWeakObjectPtr<AActor> ServerInteractingTarget;
+
+	FTimerHandle InteractDetectTimerHandle;
+	FTimerHandle ServerInteractTimerHandle;
 };
 

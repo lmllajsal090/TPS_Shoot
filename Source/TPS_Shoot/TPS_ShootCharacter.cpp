@@ -29,6 +29,11 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Health/HealthComponent.h"
 #include "Effect/HitFeedbackComponent.h"
+#include "Engine/OverlapResult.h"
+#include "Extraction/InteractableInterface.h"
+#include "Extraction/LootInventoryComponent.h"
+#include "TPS_ShootGameMode.h"
+#include "TimerManager.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 
@@ -76,6 +81,7 @@ ATPS_ShootCharacter::ATPS_ShootCharacter()
 	CombatComponent = CreateDefaultSubobject<UCombatComponent>(TEXT("CombatComponent"));
 	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
 	HitFeedbackComponent = CreateDefaultSubobject<UHitFeedbackComponent>(TEXT("HitFeedbackComponent"));
+	LootInventoryComponent = CreateDefaultSubobject<ULootInventoryComponent>(TEXT("LootInventoryComponent"));
 }
 
 void ATPS_ShootCharacter::BeginPlay()
@@ -116,6 +122,16 @@ void ATPS_ShootCharacter::BeginPlay()
 			HandleDeath();
 		}
 	}
+
+	EnsureInteractDetectTimerStarted();
+}
+
+void ATPS_ShootCharacter::PawnClientRestart()
+{
+	Super::PawnClientRestart();
+
+	// 联机客户端 Controller 同步可能晚于 BeginPlay，在 PawnClientRestart 兜底启动本地交互探测。
+	EnsureInteractDetectTimerStarted();
 }
 
 bool ATPS_ShootCharacter::IsDead() const
@@ -136,6 +152,7 @@ void ATPS_ShootCharacter::HandleDeath()
 	}
 
 	bDeathHandled = true;
+	CancelAllInteractions();
 	OnCrosshairReset.Broadcast();
 
 	if (IsValid(CombatComponent))
@@ -163,6 +180,17 @@ void ATPS_ShootCharacter::HandleDeath()
 
 	// Each machine restores its own non-replicated magazine components.
 	OnDeathPresentation();
+
+	if (HasAuthority())
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (ATPS_ShootGameMode* GM = World->GetAuthGameMode<ATPS_ShootGameMode>())
+			{
+				GM->HandlePlayerDied(this);
+			}
+		}
+	}
 }
 
 void ATPS_ShootCharacter::OnRep_EquippedWeapon()
@@ -238,6 +266,13 @@ void ATPS_ShootCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 			EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Started, this, &ATPS_ShootCharacter::StartAiming);
 			EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Completed, this, &ATPS_ShootCharacter::StopAiming);
 			EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Canceled, this, &ATPS_ShootCharacter::StopAiming);
+		}
+
+		if (InteractAction)
+		{
+			EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &ATPS_ShootCharacter::StartInteract);
+			EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Completed, this, &ATPS_ShootCharacter::StopInteract);
+			EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Canceled, this, &ATPS_ShootCharacter::StopInteract);
 		}
 	}
 	else
@@ -537,6 +572,12 @@ void ATPS_ShootCharacter::DoJumpEnd()
 
 void ATPS_ShootCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(InteractDetectTimerHandle);
+		World->GetTimerManager().ClearTimer(ServerInteractTimerHandle);
+	}
+
 	OnEquippedWeaponChanged.Broadcast(nullptr);
 	Super::EndPlay(EndPlayReason);
 }
@@ -621,5 +662,267 @@ void ATPS_ShootCharacter::NotifyCrosshairShot(float SpreadPerShot, float Maximum
 	if (IsLocallyControlled() && !IsDead())
 	{
 		OnCrosshairShot.Broadcast(SpreadPerShot, MaximumSpread, RecoverySpeed);
+	}
+}
+
+
+FText ATPS_ShootCharacter::GetFocusedInteractPrompt() const
+{
+	AActor* TargetActor = FocusedInteractable.Get();
+	if (!IsValid(TargetActor) || IsDead())
+	{
+		return FText::GetEmpty();
+	}
+
+	if (const IInteractableInterface* Interactable = Cast<IInteractableInterface>(TargetActor))
+	{
+		return Interactable->GetInteractPrompt(this);
+	}
+
+	return FText::GetEmpty();
+}
+
+float ATPS_ShootCharacter::GetInteractProgress() const
+{
+	if (!bIsLocallyInteracting || LocalInteractDuration <= KINDA_SMALL_NUMBER)
+	{
+		return 0.f;
+	}
+
+	if (const UWorld* World = GetWorld())
+	{
+		const float Elapsed = World->GetTimeSeconds() - LocalInteractStartTime;
+		return FMath::Clamp(Elapsed / LocalInteractDuration, 0.f, 1.f);
+	}
+
+	return 0.f;
+}
+
+void ATPS_ShootCharacter::EnsureInteractDetectTimerStarted()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (!World->GetTimerManager().IsTimerActive(InteractDetectTimerHandle))
+		{
+			World->GetTimerManager().SetTimer(
+				InteractDetectTimerHandle,
+				this,
+				&ATPS_ShootCharacter::RefreshFocusedInteractable,
+				InteractDetectInterval,
+				true);
+		}
+	}
+}
+
+void ATPS_ShootCharacter::RefreshFocusedInteractable()
+{
+	if (!IsLocallyControlled() || IsDead())
+	{
+		FocusedInteractable.Reset();
+		CancelLocalInteraction();
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	TArray<FOverlapResult> Overlaps;
+	FCollisionQueryParams QueryParams;
+	QueryParams.AddIgnoredActor(this);
+
+	World->OverlapMultiByObjectType(
+		Overlaps,
+		GetActorLocation(),
+		FQuat::Identity,
+		FCollisionObjectQueryParams::AllObjects,
+		FCollisionShape::MakeSphere(InteractDetectRadius),
+		QueryParams);
+
+	AActor* BestActor = nullptr;
+	float BestDistSq = TNumericLimits<float>::Max();
+	TSet<AActor*> VisitedActors;
+
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Candidate = Overlap.GetActor();
+		if (!IsValid(Candidate) || VisitedActors.Contains(Candidate))
+		{
+			continue;
+		}
+		VisitedActors.Add(Candidate);
+
+		const IInteractableInterface* Interactable = Cast<IInteractableInterface>(Candidate);
+		if (!Interactable || !Interactable->CanInteract(this))
+		{
+			continue;
+		}
+
+		const float DistSq = FVector::DistSquared(GetActorLocation(), Candidate->GetActorLocation());
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			BestActor = Candidate;
+		}
+	}
+
+	FocusedInteractable = BestActor;
+
+	// 本地读条期间若目标失效、已被他人开启或走出了交互距离，立即结束本地读条并通知服务端取消。
+	if (bIsLocallyInteracting)
+	{
+		AActor* ActiveTarget = LocalInteractingTarget.Get();
+		const IInteractableInterface* ActiveInteractable = IsValid(ActiveTarget)
+			? Cast<IInteractableInterface>(ActiveTarget)
+			: nullptr;
+
+		if (!ActiveInteractable || !ActiveInteractable->CanInteract(this))
+		{
+			CancelLocalInteraction();
+			ServerCancelInteract();
+		}
+	}
+}
+
+void ATPS_ShootCharacter::StartInteract()
+{
+	if (!IsLocallyControlled() || IsDead())
+	{
+		return;
+	}
+
+	// 按下瞬间立刻刷新一次探测，消除 0.1s 采样间隔带来的手感延迟。
+	RefreshFocusedInteractable();
+
+	AActor* TargetActor = FocusedInteractable.Get();
+	const IInteractableInterface* Interactable = IsValid(TargetActor)
+		? Cast<IInteractableInterface>(TargetActor)
+		: nullptr;
+
+	if (!Interactable || !Interactable->CanInteract(this))
+	{
+		return;
+	}
+
+	const float Duration = Interactable->GetInteractDuration();
+	if (Duration > KINDA_SMALL_NUMBER)
+	{
+		if (const UWorld* World = GetWorld())
+		{
+			bIsLocallyInteracting = true;
+			LocalInteractingTarget = TargetActor;
+			LocalInteractStartTime = World->GetTimeSeconds();
+			LocalInteractDuration = Duration;
+		}
+	}
+
+	ServerStartInteract(TargetActor);
+}
+
+void ATPS_ShootCharacter::StopInteract()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (bIsLocallyInteracting)
+	{
+		CancelLocalInteraction();
+		ServerCancelInteract();
+	}
+}
+
+void ATPS_ShootCharacter::CancelLocalInteraction()
+{
+	bIsLocallyInteracting = false;
+	LocalInteractingTarget.Reset();
+	LocalInteractStartTime = 0.f;
+	LocalInteractDuration = 0.f;
+}
+
+void ATPS_ShootCharacter::CancelAllInteractions()
+{
+	CancelLocalInteraction();
+	FocusedInteractable.Reset();
+	ServerInteractingTarget.Reset();
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ServerInteractTimerHandle);
+	}
+}
+
+void ATPS_ShootCharacter::ServerStartInteract_Implementation(AActor* TargetActor)
+{
+	if (IsDead() || !IsValid(TargetActor))
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ServerInteractTimerHandle);
+	}
+	ServerInteractingTarget.Reset();
+
+	IInteractableInterface* Interactable = Cast<IInteractableInterface>(TargetActor);
+	if (!Interactable || !Interactable->CanInteract(this))
+	{
+		return;
+	}
+
+	const float Duration = Interactable->GetInteractDuration();
+	if (Duration <= KINDA_SMALL_NUMBER)
+	{
+		Interactable->ServerExecuteInteract(this);
+		return;
+	}
+
+	ServerInteractingTarget = TargetActor;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(
+			ServerInteractTimerHandle,
+			this,
+			&ATPS_ShootCharacter::HandleServerInteractComplete,
+			Duration,
+			false);
+	}
+}
+
+void ATPS_ShootCharacter::ServerCancelInteract_Implementation()
+{
+	ServerInteractingTarget.Reset();
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ServerInteractTimerHandle);
+	}
+}
+
+void ATPS_ShootCharacter::HandleServerInteractComplete()
+{
+	AActor* TargetActor = ServerInteractingTarget.Get();
+	ServerInteractingTarget.Reset();
+
+	if (!HasAuthority() || IsDead() || !IsValid(TargetActor))
+	{
+		return;
+	}
+
+	// 读条结束时二次权威校验：防止读条期间跑出距离、死亡或被队友抢先开启。
+	if (IInteractableInterface* Interactable = Cast<IInteractableInterface>(TargetActor))
+	{
+		if (Interactable->CanInteract(this))
+		{
+			Interactable->ServerExecuteInteract(this);
+		}
 	}
 }

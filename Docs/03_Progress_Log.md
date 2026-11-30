@@ -7,14 +7,28 @@
 
 ## 当前状态与下一步（Next Session Entry Point）
 
-- **当前阶段**：已完成受击反馈系统（Spec 05）与三区科幻搜打撤大地图拼装（`Maps/Lvl_SciFiExtraction`）；准备启动 **Phase 2「以太之心」搜打撤闭环 C++ 实现**（`Docs/Specs/01_Extraction_Loop.md`）
+- **当前阶段**：**Phase 2 轻量级「搜-打-撤」全部 C++ 核心闭环（M2.1 ~ M2.3）已实现并编译通过**，并沉淀了全系统类职责与调用链文档 [04_Extraction_Dispatch_Guide.md](04_Extraction_Dispatch_Guide.md)
 - **下一步建议**：
-  1. 在 UE 编辑器打开 `/Game/ThirdPerson/Maps/Lvl_SciFiExtraction`，跑一次 PIE 体验三区环线动线与光照（并可按需在编辑器里点一次 `Build -> Build Paths` 确认 NavMesh 烘焙显示）。
-  2. 按 **Mode A / Mode B** 落地 `ExtractionTypes.h` -> `ATPS_ShootGameState` -> `AAetherCoreActor` -> `AExtractionZone` -> `ATPS_ShootGameMode` 与 `ATPS_ShootCharacter::ServerInteract`，直接把「以太之心」放进东翼宝库底座、撤离点放进北翼撤离大厅！
+  1. 在 UE 编辑器完成 **M2.4 资产装配**：创建 `DA_Loot_*`（含 `DA_Loot_AetherCore`）、`BP_LootCrate`、`BP_DeathCrate`、`BP_AetherCore`、`BP_ExtractionZone` 与 `IA_Interact`（绑定 `E` 键），配置 `BP_ThirdPersonGameMode` 并摆入 `/Game/ThirdPerson/Maps/Lvl_SciFiExtraction`。
+  2. 为 `WBP_MainHUD` 接入极简搜打撤 HUD（交互提示/读条、携带总价值、阶段/倒计时/撤离进度条、胜负结算弹窗 + 重开按钮）。
+  3. 跑通单人 & 2-Player Listen Server PIE 全流程并结合 Rider 断点走一遍 5 条核心调用链，随后转入 **Phase 3 联机网络优化专项**。
 
 ---
 
 ## 变更日志（Changelog）
+
+### 2026-11-30 — 完成 Phase 2 轻量级「搜-打-撤」全套 C++ 闭环与调度系统全景指南
+- **完成内容**：
+  1. **玩法升级为轻量级真·搜打撤（ADR-006）**：在保留「以太之心」顶级大金与全局倒计时高潮的基础上，引入统一 `IInteractableInterface`、地图物资箱与阵亡舔包复用的 `ALootContainerActor`、以及 `COND_OwnerOnly` 同步的轻量背包 `ULootInventoryComponent`，实现“见好就收随时撤离 vs 贪心夺大金极限撤离”的真搜打撤博弈（无重度拖拽背包）。
+  2. **完整落地 `Source/TPS_Shoot/Extraction/` + `GameMode` + `Character`**：
+     - `ExtractionTypes.h` / `LootItemDataAsset.h` / `InteractableInterface.h` / `LootInventoryComponent.h/.cpp`
+     - `TPS_ShootGameState.h/.cpp`（截止时间戳同步 + 本地 `GetServerWorldTimeSeconds()` 插值）
+     - `LootContainerActor.h/.cpp`（内容仅服务端防透视、`BeginPlay` 服务端守卫）与 `AetherCoreActor.h/.cpp`（防同帧抢拾 + 贴地掉落）
+     - `ExtractionZone.h/.cpp`（仅服务端 `ECC_Pawn` 重叠过滤）
+     - `ATPS_ShootGameMode`（`EvaluateExtractionState()` 统一裁决、`Logout`/阵亡掉包防死局、`ServerTravel` 重开）与 `ATPS_ShootCharacter`（`PawnClientRestart` 兜底本地 0.1s 探测 + 按住 `E` 服务端权威读条 RPC + 死亡上报）
+  3. **工程与文档沉淀**：
+     - `.gitignore` 忽略 1.9 GB 的本地 `/Content/StarterBundle/` 与 `__pycache__/`，保持仓库轻量且不超 Git LFS 配额；
+     - 新增 [Docs/04_Extraction_Dispatch_Guide.md](04_Extraction_Dispatch_Guide.md)，用单向数据流图、类职责边界表、5 条断点追踪链和改需求速查表彻底解决多类协作心智负担；同步更新 `Docs/01_Architecture.md`、`Docs/02_Roadmap.md`、`Docs/Specs/01_Extraction_Loop.md`。
 
 ### 2026-11-27 — 拼装三区环线科幻搜打撤大地图（`Maps/Lvl_SciFiExtraction`）
 - **完成内容**：
@@ -69,3 +83,8 @@
 - **背景**：需同时覆盖玩家与敌人的受击特效，并兼顾后续爆头倍率、击杀强化特效、Hitmarker 与联机带宽控制。
 - **决策**：由 `UHealthComponent` 通过 `OnTakePointDamage`（缓存命中点）+ `OnTakeAnyDamage`（单次扣血消费）统一收口并广播 `OnDamageTaken`；独立的 `UHitFeedbackComponent` 订阅该事件，经服务端频控节流后用 `Unreliable` Multicast（压缩坐标/法线 + 1 字节 `HitFlags`）读取 `UHitFeedbackConfig` DataAsset 播特效。
 - **结果**：彻底杜绝双倍扣血，数值与表现零耦合，所有伤害来源自动复用，网络包体极小。
+
+### ADR-006：升级为「轻量级真·搜打撤」（方案 B）并固化单向调度边界
+- **背景**：纯单线夺宝（必拿唯一目标 -> 撤离）缺乏“搜物资、见好就收 vs 贪心冲大金”的搜打撤核心心理博弈，但重度多格拖拽背包又会严重拖慢 3 月前联机优化与 AI 进度。
+- **决策**：采用极轻量的 `IInteractableInterface` + `ALootContainerActor`（地图箱与阵亡舔包复用）+ `ULootInventoryComponent`（`COND_OwnerOnly` 物品清单 + 全员可见总价值）；默认随时可撤，拾取「以太之心」即开启全局倒计时并锁定持有人进圈撤离；`GameMode` 用单一 `EvaluateExtractionState()` 收口所有状态变化，并输出 `Docs/04_Extraction_Dispatch_Guide.md` 固化职责边界。
+- **结果**：用可控的 ~2 天 C++ 成本获得完整搜-打-撤体验，同时天然沉淀了 `COND_OwnerOnly`、多态交互、服务端读条防作弊与断线掉包等高质量联机面试素材。
