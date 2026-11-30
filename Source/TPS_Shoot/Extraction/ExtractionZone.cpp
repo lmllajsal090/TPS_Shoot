@@ -46,7 +46,7 @@ bool AExtractionZone::HasAnyAlivePlayerInside() const
 TArray<ATPS_ShootCharacter*> AExtractionZone::GetAlivePlayersInside() const
 {
 	TArray<ATPS_ShootCharacter*> AlivePlayerArray;
-	for (TWeakObjectPtr<ATPS_ShootCharacter>WeakChar : OverlappingPlayers)
+	for (const  TWeakObjectPtr<ATPS_ShootCharacter>WeakChar : OverlappingPlayers)
 	{
 		ATPS_ShootCharacter* Char = WeakChar.Get();
 		if (IsValid(Char)&&!Char->IsDead())
