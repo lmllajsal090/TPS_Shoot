@@ -8,6 +8,7 @@
 #include "Extraction/LootInventoryComponent.h"
 #include "Extraction/LootItemDataAsset.h"
 #include "Net/UnrealNetwork.h"
+#include "TPS_ShootGameMode.h"
 
 AAetherCoreActor::AAetherCoreActor()
 {
@@ -81,7 +82,14 @@ bool AAetherCoreActor::TryPickUp(ATPS_ShootCharacter* Picker)
 	ApplyCarrierVisualState();
 	ForceNetUpdate();
 
-	// TODO(Step 6): 通知 ATPS_ShootGameMode::HandleAetherCorePickedUp(this, Picker);
+	if (UWorld* World = GetWorld())
+	{
+		if (ATPS_ShootGameMode* GM = World->GetAuthGameMode<ATPS_ShootGameMode>())
+		{
+			GM->HandleAetherCorePickedUp(this, Picker);
+		}
+	}
+
 	return true;
 }
 

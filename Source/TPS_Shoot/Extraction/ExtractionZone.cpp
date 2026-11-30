@@ -4,6 +4,7 @@
 #include "Extraction/ExtractionZone.h"
 
 #include "TPS_ShootCharacter.h"
+#include "TPS_ShootGameMode.h"
 #include "Components/BoxComponent.h"
 
 // Sets default values
@@ -83,7 +84,18 @@ void AExtractionZone::HandleZoneEndOverlap(UPrimitiveComponent* OverlappedCompon
 
 void AExtractionZone::NotifyOccupancyChanged()
 {
-	// TODO(Step 6)
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (ATPS_ShootGameMode* GM = World->GetAuthGameMode<ATPS_ShootGameMode>())
+		{
+			GM->HandleExtractionZoneOccupancyChanged(this);
+		}
+	}
 }
 
 // Called when the game starts or when spawned
