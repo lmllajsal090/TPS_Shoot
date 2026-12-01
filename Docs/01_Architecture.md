@@ -21,7 +21,8 @@
 
 | 实体 / 组件 | 权威端 | 复制属性 / 同步机制 | 说明与待优化点 |
 | :--- | :--- | :--- | :--- |
-| **`ATPS_ShootCharacter`** | 服务端（角色移动由 CMC 预测） | `EquippedWeapon`（`OnRep_EquippedWeapon`）、`bIsAiming`（`OnRep_IsAiming`）；RPC：`ServerSwitchWeapon`、`ServerSetAiming`、`ServerReload` | 持有 `UCombatComponent` 与 `UHealthComponent`；广播 `OnEquippedWeaponChanged`、`OnCrosshairShot`、`OnCrosshairReset` |
+| **`ATPS_ShootCharacter`** | 服务端（角色移动由 CMC 预测） | `EquippedWeapon`（`OnRep_EquippedWeapon`）；RPC：`ServerSwitchWeapon`、`ServerReload`、`ClientHandleMatchEnded` | 关闭常驻 `Tick`；挂载 `UCombatComponent`、`UAimComponent`、`UHealthComponent`、`UHitFeedbackComponent`、`ULootInventoryComponent`、`UInteractionComponent`，负责输入路由与死亡/局终收口 |
+| **`UAimComponent`** | 服务端状态权威，本地预测 | `bIsAiming`（`OnRep_IsAiming`）；RPC：`ServerSetAiming` | 从角色抽离的 ADS 瞄准组件；默认关闭 `Tick`，仅在开/关镜镜头与 FOV 过渡期间按需开启并在到位后立刻关闭；统一提供 `GetAimPoint()` 与灵敏度倍率 |
 | **`UCombatComponent`** | 服务端 | `bIsSwitchingWeapon`（Replicated）；RPC：`ServerFire(FVector_NetQuantize)`、`MulticastPlayWeaponSwitch(Reliable)` | 管理 `WeaponSlots`（当前 2 槽：冲锋枪/手枪）、全自动射击定时器、三段定时切枪状态机（Hide -> Commit -> Finish） |
 | **`AWeaponBase`** | 服务端 | `CurrentAmmo` / `ReserveAmmo` / `bIsReloading`（`OnRep_WeaponState`）；RPC：`MulticastPlayFireEffects(Unreliable)`、`MulticastPlayImpactDecal(Unreliable)` | **已识别优化点**：弹药目前无条件全端复制（应改 `COND_OwnerOnly`）；客户端开火等整圈 RTT 回播表现（应改本地表现先行）；`SetReplicateMovement(true)` 附着后冗余；每发 Spawn Replicated Projectile Actor |
 | **`AAProjectileBase`** | 服务端 | 物理球形碰撞 `OnHit` + `bHasHit` 单次命中守卫 | 命中后通过 `ApplyPointDamage` 扣血并回调 `AWeaponBase::HandleProjectileImpact` 广播弹孔贴花 |
@@ -66,7 +67,7 @@ AAEnemyAIController (Sight 感知 / NotifyDamagedBy 受击索敌 + 仇恨防抖)
 
 - **根级**：`TPS_Shoot.h/.cpp`、`TPS_ShootCharacter.h/.cpp`、`TPS_ShootGameMode.h/.cpp`、`TPS_ShootPlayerController.h/.cpp`、`EnemyBase.h/.cpp`
 - **`AI/`**：`AEnemyAIController.h/.cpp`、`BTTask_EnemyAttack.h/.cpp`
-- **`Combat/`**：`CombatComponent.h/.cpp`、`EnemyCombatComponent.h/.cpp`、`EnemyCombatConfig.h/.cpp`
+- **`Combat/`**：`AimComponent.h/.cpp`、`CombatComponent.h/.cpp`、`EnemyCombatComponent.h/.cpp`、`EnemyCombatConfig.h/.cpp`
 - **`Effect/`**：`HitFeedbackConfig.h/.cpp`、`HitFeedbackComponent.h/.cpp`
 - **`Extraction/`**：`ExtractionTypes.h`、`LootItemDataAsset.h`、`InteractableInterface.h`、`InteractionComponent.h/.cpp`、`LootInventoryComponent.h/.cpp`、`TPS_ShootGameState.h/.cpp`、`LootContainerActor.h/.cpp`、`AetherCoreActor.h/.cpp`、`ExtractionZone.h/.cpp`
 - **`Health/`**：`HealthComponent.h/.cpp`

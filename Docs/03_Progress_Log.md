@@ -30,7 +30,9 @@
      - `AAetherCoreActor::TryPickUp()` 前置校验 `AetherCoreItemData` 与 `ULootInventoryComponent` 有效后再提交 `Carrier`；
      - `ObjectiveCountdownDuration == 0` 边界清晰定义为“无倒计时限制”，不再进入无计时器的 `CountdownActive` 阶段。
   6. **代码注释与职责边界沉淀**：按 `AGENTS.md` §7 统一补全 `TPS_ShootCharacter.h`、`TPS_ShootGameMode.h` 及 `Extraction/` 全部 8 个头文件的顶部职责与边界注释；并在 `Docs/优化与debug/01_Extraction_Lifecycle_And_Sync_Fixes.md` 沉淀完整复盘记录。
-  7. **角色类瘦身重构（抽离 `UInteractionComponent`）**：将 `ATPS_ShootCharacter` 中约 280 行交互探测、读条进度、3 个交互 RPC 及 `OnInteractResult` 委托完整抽离为独立组件 `Source/TPS_Shoot/Extraction/InteractionComponent.h/.cpp`（`SetIsReplicatedByDefault(true)`）；`InteractAction` 保留在角色类转发，实现零蓝图破坏并将 `TPS_ShootCharacter.cpp` 从 1,014 行压缩至 ~760 行。
+  7. **角色类瘦身重构（抽离 `UInteractionComponent` + `UAimComponent`）**：
+     - 将交互探测、读条进度、3 个交互 RPC 及 `OnInteractResult` 抽离为 `Source/TPS_Shoot/Extraction/InteractionComponent.h/.cpp`；
+     - 将 ADS 开镜状态、镜头/FOV 平滑插值、开镜移速/灵敏度与 `GetAimPoint()` 准星射线抽离为 `Source/TPS_Shoot/Combat/AimComponent.h/.cpp`；彻底关闭 `ATPS_ShootCharacter` 常驻 `Tick`，`UAimComponent` 仅在开/关镜过渡期间按需开启 Tick 并到位即关（常态零 Tick 开销）；`TPS_ShootCharacter.cpp` 由 1,014 行压缩至 ~650 行，零蓝图破坏。
 
 ### 2026-11-30 — 完成 Phase 2 轻量级「搜-打-撤」全套 C++ 闭环与调度系统全景指南
 - **完成内容**：

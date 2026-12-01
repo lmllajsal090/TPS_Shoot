@@ -24,6 +24,7 @@
 #include "CollisionQueryParams.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
+#include "Combat/AimComponent.h"
 #include "Combat/CombatComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
@@ -39,7 +40,7 @@
 
 ATPS_ShootCharacter::ATPS_ShootCharacter()
 {
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
 	// Set size for collision capsule
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
 
@@ -78,6 +79,7 @@ ATPS_ShootCharacter::ATPS_ShootCharacter()
 	FollowCamera->FieldOfView = 85.f;
 	
 	CombatComponent = CreateDefaultSubobject<UCombatComponent>(TEXT("CombatComponent"));
+	AimComponent = CreateDefaultSubobject<UAimComponent>(TEXT("AimComponent"));
 	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
 	HitFeedbackComponent = CreateDefaultSubobject<UHitFeedbackComponent>(TEXT("HitFeedbackComponent"));
 	LootInventoryComponent = CreateDefaultSubobject<ULootInventoryComponent>(TEXT("LootInventoryComponent"));
@@ -87,11 +89,6 @@ ATPS_ShootCharacter::ATPS_ShootCharacter()
 void ATPS_ShootCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	NormalArmLength = CameraBoom->TargetArmLength;
-	NormalFOV = FollowCamera->FieldOfView;
-	NormalWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
-	bAimSettingsInitialized = true;
-	ApplyAimingState();
 	
 	if (HasAuthority())
 	{
@@ -176,8 +173,10 @@ void ATPS_ShootCharacter::HandleDeath()
 		EquippedWeapon->CancelReload();
 	}
 
-	bIsAiming = false;
-	ApplyAimingState();
+	if (IsValid(AimComponent))
+	{
+		AimComponent->ForceStopAiming();
+	}
 
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
@@ -223,7 +222,6 @@ void ATPS_ShootCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ATPS_ShootCharacter, EquippedWeapon);
-	DOREPLIFETIME(ATPS_ShootCharacter, bIsAiming);
 }
 
 void ATPS_ShootCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -331,103 +329,23 @@ void ATPS_ShootCharacter::FireReleased(const FInputActionValue& Value)
 
 void ATPS_ShootCharacter::StartAiming()
 {
-	SetAiming(true);
+	if (IsValid(AimComponent))
+	{
+		AimComponent->StartAiming();
+	}
 }
 
 void ATPS_ShootCharacter::StopAiming()
 {
-	SetAiming(false);
-}
-
-void ATPS_ShootCharacter::SetAiming(bool bNewAiming)
-{
-	if (!IsLocallyControlled() || (bNewAiming && IsDead()))
+	if (IsValid(AimComponent))
 	{
-		return;
-	}
-
-	// Apply locally for responsive input; the server owns the replicated state.
-	bIsAiming = bNewAiming;
-	ApplyAimingState();
-	if (!HasAuthority())
-	{
-		ServerSetAiming(bNewAiming);
+		AimComponent->StopAiming();
 	}
 }
 
-void ATPS_ShootCharacter::ServerSetAiming_Implementation(bool bNewAiming)
+bool ATPS_ShootCharacter::IsAiming() const
 {
-	bIsAiming = bNewAiming && !IsDead();
-	ApplyAimingState();
-}
-
-void ATPS_ShootCharacter::OnRep_IsAiming()
-{
-	ApplyAimingState();
-}
-
-void ATPS_ShootCharacter::ApplyAimingState()
-{
-	// A late aiming update must not re-enable aiming after death.
-	if (IsDead())
-	{
-		bIsAiming = false;
-	}
-
-	if (!bAimSettingsInitialized)
-	{
-		return;
-	}
-
-	GetCharacterMovement()->MaxWalkSpeed = bIsAiming ? AimWalkSpeed : NormalWalkSpeed;
-	if (IsLocallyControlled())
-	{
-		bCameraTransitioning = true;
-	}
-}
-
-void ATPS_ShootCharacter::Tick(float DeltaSeconds)
-{
-	Super::Tick(DeltaSeconds);
-	
-	if (!IsLocallyControlled() || !bCameraTransitioning)
-	{
-		return;
-	}
-	
-	const float TargetArm =bIsAiming ? AimArmLength : NormalArmLength;
-
-	const float TargetFOV =bIsAiming ? AimFOV : NormalFOV;
-	
-	const bool bArmFinished = FMath::IsNearlyEqual(
-	CameraBoom->TargetArmLength, TargetArm, 0.1f);
-
-	const bool bFOVFinished = FMath::IsNearlyEqual(
-		FollowCamera->FieldOfView, TargetFOV, 0.01f);
-
-	if (bArmFinished && bFOVFinished)
-	{
-		CameraBoom->TargetArmLength = TargetArm;
-		FollowCamera->SetFieldOfView(TargetFOV);
-
-		bCameraTransitioning = false;
-	}else
-	{
-		CameraBoom->TargetArmLength = FMath::FInterpTo(
-			CameraBoom->TargetArmLength,
-			TargetArm,
-			DeltaSeconds,
-			AimSpeed
-		);
-
-		FollowCamera->SetFieldOfView(FMath::FInterpTo(
-			FollowCamera->FieldOfView,
-			TargetFOV,
-			DeltaSeconds,
-			AimSpeed
-		));
-	}
-	
+	return IsValid(AimComponent) && AimComponent->IsAiming();
 }
 
 void ATPS_ShootCharacter::ServerReload_Implementation()
@@ -445,28 +363,7 @@ void ATPS_ShootCharacter::ServerReload_Implementation()
 
 FVector ATPS_ShootCharacter::GetAimPoint() const
 {
-	if (!IsValid(EquippedWeapon))
-	{
-		return GetPawnViewLocation();
-	}
-
-	const FVector Start = FollowCamera->GetComponentLocation();
-	FVector End=Start+FollowCamera->GetForwardVector()*EquippedWeapon->GetTraceDistance();
-	
-	FCollisionQueryParams Params;
-	Params.AddIgnoredActor(this);
-	Params.AddIgnoredActor(EquippedWeapon);
-	
-	FHitResult Hit;
-	bool bHit=GetWorld()->LineTraceSingleByChannel(
-		Hit,
-		Start,
-		End,
-		ECollisionChannel::ECC_Visibility,
-		Params
-		);
-	
-	return bHit ? Hit.ImpactPoint : End;
+	return IsValid(AimComponent) ? AimComponent->GetAimPoint() : GetPawnViewLocation();
 }
 
 void ATPS_ShootCharacter::DoMove(float Right, float Forward)
@@ -493,8 +390,9 @@ void ATPS_ShootCharacter::DoLook(float Yaw, float Pitch)
 {
 	if (GetController())
 	{
-		const float Multiplier =
-			bIsAiming ? AimLookMultiplier : 1.f;
+		const float Multiplier = IsValid(AimComponent)
+			? AimComponent->GetLookSensitivityMultiplier()
+			: 1.f;
 
 		AddControllerYawInput(Yaw * Multiplier);
 		AddControllerPitchInput(Pitch * Multiplier);
@@ -760,8 +658,10 @@ void ATPS_ShootCharacter::StopActionsForMatchEnd()
 		CombatComponent->CancelWeaponSwitch();
 	}
 
-	bIsAiming = false;
-	ApplyAimingState();
+	if (IsValid(AimComponent))
+	{
+		AimComponent->ForceStopAiming();
+	}
 
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{

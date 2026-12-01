@@ -1,15 +1,15 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 /**
- * 职责：玩家角色总载体，负责移动、EnhancedInput 按键绑定、肩部相机/ADS 表现、组件装配与死亡/终局上报入口。
+ * 职责：玩家角色总载体，负责移动、EnhancedInput 按键绑定、肩部相机挂载、组件装配与死亡/终局上报入口。
  *
  * 主要功能：
- * - 装配并串联 CombatComponent、HealthComponent、HitFeedbackComponent、LootInventoryComponent、InteractionComponent 等核心组件。
- * - 将本地输入路由到移动、瞄准、射击/切枪/换弹（CombatComponent）与按 E 搜刮交互（InteractionComponent）。
+ * - 装配并串联 CombatComponent、AimComponent、HealthComponent、HitFeedbackComponent、LootInventoryComponent、InteractionComponent 等核心组件。
+ * - 将本地输入路由到移动、瞄准（AimComponent）、射击/切枪/换弹（CombatComponent）与按 E 搜刮交互（InteractionComponent）。
  * - 死亡或对局结束时统一收口各组件状态并由服务端上报 ATPS_ShootGameMode。
  *
- * 职责边界：连发射频与切枪流程归 CombatComponent，单把武器弹药归 WeaponBase，背包存储归 LootInventoryComponent，
- * 交互探测/读条/RPC 归 InteractionComponent，对局裁决归 GameMode，不负责具体 HUD 排版或伤害数值结算。
+ * 职责边界：连发射频与切枪流程归 CombatComponent，ADS 开镜插值与准星落点归 AimComponent，单把武器弹药归 WeaponBase，
+ * 背包存储归 LootInventoryComponent，交互探测/读条/RPC 归 InteractionComponent，对局裁决归 GameMode；角色本身关闭常驻 Tick。
  */
 
 #pragma once
@@ -20,6 +20,7 @@
 #include "TPS_ShootCharacter.generated.h"
 
 class UCombatComponent;
+class UAimComponent;
 class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
@@ -64,6 +65,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
 	UInteractionComponent* GetInteractionComponent() const { return InteractionComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Camera|Aim")
+	UAimComponent* GetAimComponent() const { return AimComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Camera|Aim")
+	bool IsAiming() const;
 
 	/** 便捷转发至 InteractionComponent：当前可交互目标提示文案 */
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
@@ -173,6 +180,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInteractionComponent> InteractionComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UAimComponent> AimComponent;
 	
 	/** Camera boom positioning the camera behind the character */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
@@ -232,50 +242,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> AimAction;
 
-	UPROPERTY(ReplicatedUsing = OnRep_IsAiming, VisibleInstanceOnly, BlueprintReadOnly, Category = "Camera|Aim")
-	bool bIsAiming = false;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Camera|Aim")
-	float AimArmLength = 280.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Camera|Aim")
-	float AimSpeed = 12.f;
-	
-	UPROPERTY(EditDefaultsOnly, Category = "Camera|Aim")
-	float AimFOV = 65.f;
-
-	// 缓存你实际配置的普通视角
-	float NormalArmLength = 0.f;
-	float NormalFOV = 0.f;
-
-	bool bCameraTransitioning = false;
-	
 	void StartAiming();
 	void StopAiming();
-	void SetAiming(bool bNewAiming);
-	void ApplyAimingState();
 
-	UFUNCTION(Server, Reliable)
-	void ServerSetAiming(bool bNewAiming);
-
-	UFUNCTION()
-	void OnRep_IsAiming();
-
-	bool bAimSettingsInitialized = false;
-
-	virtual void Tick(float DeltaSeconds) override;
-	
-	UPROPERTY(EditDefaultsOnly, Category = "Camera|Aim",
-	meta = (ClampMin = "0.01", ClampMax = "1.0"))
-	float AimLookMultiplier = 0.65f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Movement|Aim",
-		meta = (ClampMin = "0"))
-	float AimWalkSpeed = 270.f;
-
-	float NormalWalkSpeed = 0.f;
-
-	
 	UFUNCTION(Server, Reliable)
 	void ServerReload();
 
