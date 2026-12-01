@@ -32,6 +32,7 @@
 | **`AATPSHUD` + `UUTPSMainHUD`** | 仅本地客户端 | 无复制，事件驱动 | 监听 `OnPossessedPawnChanged` -> `SetObservedCharacter` -> 订阅武器与血量委托，驱动 `UAmmoWidget`、`UCrosshairWidget`、`UUStateBarWidget` |
 | **`ATPS_ShootGameMode` + `ATPS_ShootGameState`** | 服务端权威（`GameMode` 写 / `GameState` 复制） | 单结构体原子复制 `FExtractionMatchSummary MatchSummary`（含 `MatchPhase`/`FailReason`/`SquadExtractedTotalValue`）、`ObjectiveCarrier`、`CountdownEndServerTime`、`ExtractionEndServerTime`、`ExtractionHoldDuration` | `EvaluateExtractionState()` 统一裁决撤离并监听背包价值变化；`ATPS_ShootPlayerController::PawnLeavingGame` 提前触发幂等掉包防 UE 5.8 提前毁 Pawn；先生成掉落容器再清空背包事务保护；`FinalizeMatch()` 统一终止战斗、交互、伤害与敌人 AI |
 | **`ULootInventoryComponent` + `ULootItemDataAsset`** | 服务端写入 | `LootItems`（**`COND_OwnerOnly`**）、`TotalLootValue`、`bCarryingAetherCore` | 挂载于 `ATPS_ShootCharacter`；自动合并战利品、计算总价值、广播 `OnInventoryUpdated`；阵亡/断线导出常规战利品给掉落包并清空 |
+| **`UInteractionComponent`** | 服务端权威执行，本地客户端探测 | 默认开启组件复制以承载 `ServerStartInteract` / `ServerCancelInteract` / `ClientNotifyInteractEnded` RPC | 从 `ATPS_ShootCharacter` 抽离的独立交互组件；本地 0.1s 球形扫描 `IInteractableInterface` 并驱动读条进度与 `OnInteractResult` 回执 |
 | **`ALootContainerActor` + `AAetherCoreActor` + `AExtractionZone`** | 服务端权威 | 箱子复制 `bIsLooted`/`ContainerDisplayName`/`SearchDuration`（不复制未开物品列表防透视）；以太之心复制 `Carrier` + 开启 `SetReplicateMovement(true)` | 前两者统一实现 `IInteractableInterface` 供角色 `ServerStartInteract` 多态分发；`AExtractionZone` 仅服务端以 `ECC_Pawn` 追踪圈内存活玩家 |
 
 ---
@@ -67,7 +68,7 @@ AAEnemyAIController (Sight 感知 / NotifyDamagedBy 受击索敌 + 仇恨防抖)
 - **`AI/`**：`AEnemyAIController.h/.cpp`、`BTTask_EnemyAttack.h/.cpp`
 - **`Combat/`**：`CombatComponent.h/.cpp`、`EnemyCombatComponent.h/.cpp`、`EnemyCombatConfig.h/.cpp`
 - **`Effect/`**：`HitFeedbackConfig.h/.cpp`、`HitFeedbackComponent.h/.cpp`
-- **`Extraction/`**：`ExtractionTypes.h`、`LootItemDataAsset.h`、`InteractableInterface.h`、`LootInventoryComponent.h/.cpp`、`TPS_ShootGameState.h/.cpp`、`LootContainerActor.h/.cpp`、`AetherCoreActor.h/.cpp`、`ExtractionZone.h/.cpp`
+- **`Extraction/`**：`ExtractionTypes.h`、`LootItemDataAsset.h`、`InteractableInterface.h`、`InteractionComponent.h/.cpp`、`LootInventoryComponent.h/.cpp`、`TPS_ShootGameState.h/.cpp`、`LootContainerActor.h/.cpp`、`AetherCoreActor.h/.cpp`、`ExtractionZone.h/.cpp`
 - **`Health/`**：`HealthComponent.h/.cpp`
 - **`Projectile/`**：`AProjectileBase.h/.cpp`
 - **`TPSTarget/`**：`TPSTarget.h/.cpp`（靶标 Actor）

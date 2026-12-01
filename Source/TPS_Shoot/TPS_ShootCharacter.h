@@ -1,15 +1,15 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 /**
- * 职责：玩家角色总载体，负责移动、EnhancedInput 按键绑定、肩部相机/ADS 表现、组件装配与交互/死亡上报入口。
+ * 职责：玩家角色总载体，负责移动、EnhancedInput 按键绑定、肩部相机/ADS 表现、组件装配与死亡/终局上报入口。
  *
  * 主要功能：
- * - 装配并串联 CombatComponent、HealthComponent、HitFeedbackComponent、LootInventoryComponent 等核心组件。
- * - 将本地输入路由到移动、瞄准、射击/切枪/换弹（CombatComponent）与按 E 搜刮交互（IInteractableInterface）。
- * - 本地客户端每 0.1s 球形探测最近可交互目标并维护按住 E 的服务端权威读条 RPC；死亡时做本地清理并由服务端上报 ATPS_ShootGameMode。
+ * - 装配并串联 CombatComponent、HealthComponent、HitFeedbackComponent、LootInventoryComponent、InteractionComponent 等核心组件。
+ * - 将本地输入路由到移动、瞄准、射击/切枪/换弹（CombatComponent）与按 E 搜刮交互（InteractionComponent）。
+ * - 死亡或对局结束时统一收口各组件状态并由服务端上报 ATPS_ShootGameMode。
  *
  * 职责边界：连发射频与切枪流程归 CombatComponent，单把武器弹药归 WeaponBase，背包存储归 LootInventoryComponent，
- * 具体开箱/抢大金逻辑下沉给各 IInteractableInterface 实现类，对局裁决归 GameMode，不负责具体 HUD 排版或伤害数值结算。
+ * 交互探测/读条/RPC 归 InteractionComponent，对局裁决归 GameMode，不负责具体 HUD 排版或伤害数值结算。
  */
 
 #pragma once
@@ -28,6 +28,7 @@ struct FInputActionValue;
 class UHealthComponent;
 class UHitFeedbackComponent;
 class ULootInventoryComponent;
+class UInteractionComponent;
 class UAnimMontage;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -35,7 +36,6 @@ DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnEquippedWeaponChanged, AWeaponBase*);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCrosshairShot, float, float, float);
 DECLARE_MULTICAST_DELEGATE(FOnCrosshairReset);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnInteractResult, AActor*, TargetActor, bool, bSucceeded);
 
 /**
  *  A simple player-controllable third person character
@@ -62,23 +62,22 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Loot")
 	ULootInventoryComponent* GetLootInventoryComponent() const { return LootInventoryComponent; }
 
-	/** 当前准星/身边可交互目标的 HUD 提示文案（无目标时返回空文本） */
+	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
+	UInteractionComponent* GetInteractionComponent() const { return InteractionComponent; }
+
+	/** 便捷转发至 InteractionComponent：当前可交互目标提示文案 */
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
 	FText GetFocusedInteractPrompt() const;
 
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
-	bool HasFocusedInteractable() const { return FocusedInteractable.IsValid(); }
+	bool HasFocusedInteractable() const;
 
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
-	bool IsInteracting() const { return bIsLocallyInteracting; }
+	bool IsInteracting() const;
 
-	/** 当前交互读条进度（0.0 ~ 1.0），供 HUD 读条控件直接读取 */
+	/** 便捷转发至 InteractionComponent：当前交互读条进度（0.0 ~ 1.0） */
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
 	float GetInteractProgress() const;
-
-	/** 服务端权威返回本次交互结果（成功/失败/取消），供 HUD 立即关闭读条或弹提示 */
-	UPROPERTY(BlueprintAssignable, Category = "Extraction|Interact")
-	FOnInteractResult OnInteractResult;
 
 	/** 对局结束时由服务端 GameMode 统一调用，权威终止本角色战斗、交互与移动 */
 	void HandleMatchEnded();
@@ -171,6 +170,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<ULootInventoryComponent> LootInventoryComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UInteractionComponent> InteractionComponent;
 	
 	/** Camera boom positioning the camera behind the character */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
@@ -205,13 +207,6 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> InteractAction;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Extraction|Interact", meta = (ClampMin = "50.0"))
-	float InteractDetectRadius = 260.f;
-
-	/** 本地客户端探测附近可交互物的刷新间隔（秒） */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Extraction|Interact", meta = (ClampMin = "0.02"))
-	float InteractDetectInterval = 0.1f;
 
 	// 开局时生成并放入备用槽的武器
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
@@ -284,40 +279,14 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void ServerReload();
 
-	// ==================== 搜打撤交互系统（客户端探测 + 服务端权威读条） ====================
-
+	/** 交互键输入路由（具体探测、读条与 RPC 由 InteractionComponent 承接） */
 	void StartInteract();
 	void StopInteract();
-	void EnsureInteractDetectTimerStarted();
-	void RefreshFocusedInteractable();
-	void CancelLocalInteraction();
-	void CancelAllInteractions();
-
-	UFUNCTION(Server, Reliable)
-	void ServerStartInteract(AActor* TargetActor);
-
-	UFUNCTION(Server, Reliable)
-	void ServerCancelInteract();
-
-	UFUNCTION(Client, Reliable)
-	void ClientNotifyInteractEnded(AActor* TargetActor, bool bSucceeded);
 
 	UFUNCTION(Client, Reliable)
 	void ClientHandleMatchEnded();
 
 	bool IsMatchEnded() const;
 	void StopActionsForMatchEnd();
-	void HandleServerInteractComplete();
-
-	TWeakObjectPtr<AActor> FocusedInteractable;
-	TWeakObjectPtr<AActor> LocalInteractingTarget;
-	bool bIsLocallyInteracting = false;
-	float LocalInteractStartTime = 0.f;
-	float LocalInteractDuration = 0.f;
-
-	TWeakObjectPtr<AActor> ServerInteractingTarget;
-
-	FTimerHandle InteractDetectTimerHandle;
-	FTimerHandle ServerInteractTimerHandle;
 };
 

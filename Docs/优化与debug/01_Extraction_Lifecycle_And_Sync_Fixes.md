@@ -101,4 +101,4 @@
 ## 四、后续专项优化待办（本目录后续递增记录）
 
 - **`02_Network_Optimization_Report.md`（Phase 3 专项）**：先做弱网 `stat net` 基线压测，再依次落地客户端开火表现先行、弹药 `COND_OwnerOnly`、全自动子弹信道优化、武器附着冗余位移清理与骨骼更新权衡，形成量化对比表。
-- **架构瘦身重构**：待 Phase 2 搜打撤闭环与 HUD 验收稳定后，将 `ATPS_ShootCharacter` 中的交互探测、读条与相关 RPC 抽离为独立 `UInteractionComponent`。
+- **架构瘦身重构（已完成）**：已将 `ATPS_ShootCharacter` 中的交互探测、读条与相关 RPC 抽离为独立 `Source/TPS_Shoot/Extraction/InteractionComponent.h/.cpp`（零蓝图破坏，角色源码从 1,014 行降至 ~760 行）。
