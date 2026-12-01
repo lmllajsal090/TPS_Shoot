@@ -9,19 +9,19 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "AProjectileBase.generated.h"
+#include "ProjectileBase.generated.h"
 
 class UStaticMeshComponent;
 class UProjectileMovementComponent;
 class USphereComponent;
 UCLASS()
-class TPS_SHOOT_API AAProjectileBase : public AActor
+class TPS_SHOOT_API AProjectileBase : public AActor
 {
 	GENERATED_BODY()
 	
 public:	
 	// Sets default values for this actor's properties
-	AAProjectileBase();
+	AProjectileBase();
 
 	void SetDamage(float InDamage)
 	{

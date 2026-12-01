@@ -5,12 +5,12 @@
  */
 
 
-#include "UI/UStateBarWidget.h"
+#include "UI/StateBarWidget.h"
 
 #include "Components/ProgressBar.h"
 
 
-void UUStateBarWidget::NativeConstruct()
+void UStateBarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	
@@ -18,7 +18,7 @@ void UUStateBarWidget::NativeConstruct()
 }
 
 
-void UUStateBarWidget::UpdateValue(float CurrentValue, float MaxValue)
+void UStateBarWidget::UpdateValue(float CurrentValue, float MaxValue)
 {
 	MaxHealth =FMath::Max(MaxValue, 0.f);
 
@@ -29,7 +29,7 @@ void UUStateBarWidget::UpdateValue(float CurrentValue, float MaxValue)
 	RefreshDisplay(bImmediate);
 }
 
-float UUStateBarWidget::GetPercent() const
+float UStateBarWidget::GetPercent() const
 {
 	if (MaxHealth <= 0.f)
 	{
@@ -39,12 +39,12 @@ float UUStateBarWidget::GetPercent() const
 	return FMath::Clamp(CurrentHealth / MaxHealth,0.f,1.f);
 }
 
-void UUStateBarWidget::RefreshDisplay(bool bImmediate)
+void UStateBarWidget::RefreshDisplay(bool bImmediate)
 {
 	OnPercentChanged(GetPercent(), bImmediate);
 }
 
-void UUStateBarWidget::OnPercentChanged_Implementation(float TargetPercent, bool bImmediate)
+void UStateBarWidget::OnPercentChanged_Implementation(float TargetPercent, bool bImmediate)
 {
 	if (IsValid(HealthProgressBar))
 	{

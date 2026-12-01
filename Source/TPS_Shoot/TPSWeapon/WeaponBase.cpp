@@ -18,7 +18,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundConcurrency.h"
-#include "Projectile/AProjectileBase.h"
+#include "Projectile/ProjectileBase.h"
 
 
 // Sets default values
@@ -94,7 +94,7 @@ void AWeaponBase::Fire(const FVector& AimPoint)
 	SpawnParams.Instigator = GetInstigator();
 	SpawnParams.SpawnCollisionHandlingOverride =ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
 	
-	AAProjectileBase* Projectile =GetWorld()->SpawnActor<AAProjectileBase>(
+	AProjectileBase* Projectile =GetWorld()->SpawnActor<AProjectileBase>(
 		ProjectileClass,
 		MuzzleLocation,
 		SpawnRotation,

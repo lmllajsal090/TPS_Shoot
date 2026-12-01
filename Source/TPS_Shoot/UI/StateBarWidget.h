@@ -10,13 +10,13 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/ProgressBar.h"
-#include "UStateBarWidget.generated.h"
+#include "StateBarWidget.generated.h"
 
 /**
  * 
  */
 UCLASS()
-class TPS_SHOOT_API UUStateBarWidget : public UUserWidget
+class TPS_SHOOT_API UStateBarWidget : public UUserWidget
 {
 	GENERATED_BODY()
 	

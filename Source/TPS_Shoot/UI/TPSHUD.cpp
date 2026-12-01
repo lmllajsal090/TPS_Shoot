@@ -4,13 +4,13 @@
  * 实现约定：HUD 仅为本地控制器创建，绑定 Pawn 变化通知后立即初始化当前 Pawn；结束时先清空 Widget 的观察对象、解除委托，再移除界面。
  */
 
-#include "UI/ATPSHUD.h"
+#include "UI/TPSHUD.h"
 
 #include "GameFramework/PlayerController.h"
 #include "TPS_ShootCharacter.h"
-#include "UI/UTPSMainHUD.h"
+#include "UI/TPSMainHUD.h"
 
-void AATPSHUD::BeginPlay()
+void ATPSHUD::BeginPlay()
 {
 	Super::BeginPlay();
 
@@ -22,7 +22,7 @@ void AATPSHUD::BeginPlay()
 
 	if (!IsValid(MainHUD))
 	{
-		MainHUD = CreateWidget<UUTPSMainHUD>(PC, MainHUDClass);
+		MainHUD = CreateWidget<UTPSMainHUD>(PC, MainHUDClass);
 		if (!IsValid(MainHUD))
 		{
 			return;
@@ -32,11 +32,11 @@ void AATPSHUD::BeginPlay()
 	}
 
 	// Listen for future Pawn changes, then initialize from the current Pawn.
-	PC->OnPossessedPawnChanged.AddUniqueDynamic(this, &AATPSHUD::OnPossessedPawnChanged);
+	PC->OnPossessedPawnChanged.AddUniqueDynamic(this, &ATPSHUD::OnPossessedPawnChanged);
 	OnPossessedPawnChanged(nullptr, PC->GetPawn());
 }
 
-void AATPSHUD::OnPossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
+void ATPSHUD::OnPossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
 {
 	if (IsValid(MainHUD))
 	{
@@ -44,11 +44,11 @@ void AATPSHUD::OnPossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
 	}
 }
 
-void AATPSHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void ATPSHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (APlayerController* PC = GetOwningPlayerController(); IsValid(PC))
 	{
-		PC->OnPossessedPawnChanged.RemoveDynamic(this, &AATPSHUD::OnPossessedPawnChanged);
+		PC->OnPossessedPawnChanged.RemoveDynamic(this, &ATPSHUD::OnPossessedPawnChanged);
 	}
 
 	if (IsValid(MainHUD))

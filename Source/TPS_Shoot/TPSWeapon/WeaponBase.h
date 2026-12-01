@@ -19,7 +19,7 @@
 #include "Engine/NetSerialization.h"
 #include "WeaponBase.generated.h"
 
-class AAProjectileBase;
+class AProjectileBase;
 class UNiagaraComponent;
 class USoundBase;
 class USoundAttenuation;
@@ -195,7 +195,7 @@ protected:
 	FTimerHandle ReloadTimerHandle;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon|Projectile")
-	TSubclassOf<AAProjectileBase> ProjectileClass;
+	TSubclassOf<AProjectileBase> ProjectileClass;
 	
 	
 };

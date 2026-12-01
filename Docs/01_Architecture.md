@@ -25,12 +25,12 @@
 | **`UAimComponent`** | 服务端状态权威，本地预测 | `bIsAiming`（`OnRep_IsAiming`）；RPC：`ServerSetAiming` | 从角色抽离的 ADS 瞄准组件；默认关闭 `Tick`，仅在开/关镜镜头与 FOV 过渡期间按需开启并在到位后立刻关闭；统一提供 `GetAimPoint()` 与灵敏度倍率 |
 | **`UCombatComponent`** | 服务端 | `bIsSwitchingWeapon`（Replicated）；RPC：`ServerFire(FVector_NetQuantize)`、`MulticastPlayWeaponSwitch(Reliable)` | 管理 `WeaponSlots`（当前 2 槽：冲锋枪/手枪）、全自动射击定时器、三段定时切枪状态机（Hide -> Commit -> Finish） |
 | **`AWeaponBase`** | 服务端 | `CurrentAmmo` / `ReserveAmmo` / `bIsReloading`（`OnRep_WeaponState`）；RPC：`MulticastPlayFireEffects(Unreliable)`、`MulticastPlayImpactDecal(Unreliable)` | **已识别优化点**：弹药目前无条件全端复制（应改 `COND_OwnerOnly`）；客户端开火等整圈 RTT 回播表现（应改本地表现先行）；`SetReplicateMovement(true)` 附着后冗余；每发 Spawn Replicated Projectile Actor |
-| **`AAProjectileBase`** | 服务端 | 物理球形碰撞 `OnHit` + `bHasHit` 单次命中守卫 | 命中后通过 `ApplyPointDamage` 扣血并回调 `AWeaponBase::HandleProjectileImpact` 广播弹孔贴花 |
+| **`AProjectileBase`** | 服务端 | 物理球形碰撞 `OnHit` + `bHasHit` 单次命中守卫 | 命中后通过 `ApplyPointDamage` 扣血并回调 `AWeaponBase::HandleProjectileImpact` 广播弹孔贴花 |
 | **`UHealthComponent`** | 服务端 | `MaxHealth` / `CurrentHealth`（`OnRep_HealthValues`）、`bIsDead`（`OnRep_IsDead`） | 挂载在玩家与 `AEnemyBase` 上；通过 `OnTakePointDamage` 缓存 + `OnTakeAnyDamage` 消费实现单次扣血，统一广播 `OnHealthChanged`、`OnDamageTaken(FDamageTakenEvent)` 与 `OnDeath` |
 | **`UHitFeedbackComponent` + `UHitFeedbackConfig`** | 服务端触发，客户端表现 | `NetMulticast, Unreliable`（`FVector_NetQuantize` + `FVector_NetQuantizeNormal` + 1 字节 `HitFlags`） | 挂载在玩家与 `AEnemyBase` 上；订阅 `UHealthComponent::OnDamageTaken`，支持 `MinFeedbackInterval` 高频节流（致命一击豁免）、`ENCPoolMethod::AutoRelease` Niagara 池化与音效并发控制 |
-| **`AEnemyBase` + `AAEnemyAIController`** | 服务端 | 服务端运行 `BehaviorTree` 与 `UAIPerceptionComponent`（Sight） | 支持受击索敌（`NotifyDamagedBy`）、**多人仇恨防抖**（`TargetSwitchDistanceRatio = 0.8` + `TargetSwitchDistanceAdvantage = 150cm`）、死亡立即 `StopAIOnDeath()` |
+| **`AEnemyBase` + `AEnemyAIController`** | 服务端 | 服务端运行 `BehaviorTree` 与 `UAIPerceptionComponent`（Sight） | 支持受击索敌（`NotifyDamagedBy`）、**多人仇恨防抖**（`TargetSwitchDistanceRatio = 0.8` + `TargetSwitchDistanceAdvantage = 150cm`）、死亡立即 `StopAIOnDeath()` |
 | **`UEnemyCombatComponent` + `UEnemyCombatConfig`** | 服务端 | `bIsAttacking`（Replicated）；RPC：`MulticastPlayAttackMontage` / `MulticastStopAttackMontage`（`Unreliable`） | 服务端完整维护前摇-单次命中-后摇-冷却状态机（`CurrentAttackId` 防串台 + 距离/扇形/遮挡三道几何校验）；当前仅实现近战逻辑，下一步抽象扩展远程攻击 |
-| **`AATPSHUD` + `UUTPSMainHUD`** | 仅本地客户端 | 无复制，事件驱动 | 监听 `OnPossessedPawnChanged` -> `SetObservedCharacter` -> 订阅武器与血量委托，驱动 `UAmmoWidget`、`UCrosshairWidget`、`UUStateBarWidget` |
+| **`ATPSHUD` + `UTPSMainHUD`** | 仅本地客户端 | 无复制，事件驱动 | 监听 `OnPossessedPawnChanged` -> `SetObservedCharacter` -> 订阅武器与血量委托，驱动 `UAmmoWidget`、`UCrosshairWidget`、`UStateBarWidget` |
 | **`ATPS_ShootGameMode` + `ATPS_ShootGameState`** | 服务端权威（`GameMode` 写 / `GameState` 复制） | 单结构体原子复制 `FExtractionMatchSummary MatchSummary`（含 `MatchPhase`/`FailReason`/`SquadExtractedTotalValue`）、`ObjectiveCarrier`、`CountdownEndServerTime`、`ExtractionEndServerTime`、`ExtractionHoldDuration` | `EvaluateExtractionState()` 统一裁决撤离并监听背包价值变化；`ATPS_ShootPlayerController::PawnLeavingGame` 提前触发幂等掉包防 UE 5.8 提前毁 Pawn；先生成掉落容器再清空背包事务保护；`FinalizeMatch()` 统一终止战斗、交互、伤害与敌人 AI |
 | **`ULootInventoryComponent` + `ULootItemDataAsset`** | 服务端写入 | `LootItems`（**`COND_OwnerOnly`**）、`TotalLootValue`、`bCarryingAetherCore` | 挂载于 `ATPS_ShootCharacter`；自动合并战利品、计算总价值、广播 `OnInventoryUpdated`；阵亡/断线导出常规战利品给掉落包并清空 |
 | **`UInteractionComponent`** | 服务端权威执行，本地客户端探测 | 默认开启组件复制以承载 `ServerStartInteract` / `ServerCancelInteract` / `ClientNotifyInteractEnded` RPC | 从 `ATPS_ShootCharacter` 抽离的独立交互组件；本地 0.1s 球形扫描 `IInteractableInterface` 并驱动读条进度与 `OnInteractResult` 回执 |
@@ -45,15 +45,15 @@
 玩家按下 FireAction (EnhancedInput)
   -> UCombatComponent::StartFire() -> TryFire() [客户端本地校验弹药/换弹与连发间隔]
     -> ServerFire(FVector_NetQuantize AimPoint) [RPC 到服务端]
-      -> AWeaponBase::Fire(AimPoint) [服务端校验冷却/弹药 -> 生成 AAProjectileBase -> 扣弹 -> MulticastPlayFireEffects]
-        -> AAProjectileBase::OnHit() [单次命中 -> ApplyPointDamage + HandleProjectileImpact]
+      -> AWeaponBase::Fire(AimPoint) [服务端校验冷却/弹药 -> 生成 AProjectileBase -> 扣弹 -> MulticastPlayFireEffects]
+        -> AProjectileBase::OnHit() [单次命中 -> ApplyPointDamage + HandleProjectileImpact]
           -> 目标 UHealthComponent::HandleTakeAnyDamage() [扣血 -> OnRep_HealthValues -> 触发 OnDeath]
           -> 若目标为 AEnemyBase -> NotifyDamagedBy 触发仇恨 / 死亡时 StopAIOnDeath + OnDeathPresentation(溶解)
 ```
 
 ### 3.2 敌人 AI 战斗执行流（当前版本）
 ```text
-AAEnemyAIController (Sight 感知 / NotifyDamagedBy 受击索敌 + 仇恨防抖)
+AEnemyAIController (Sight 感知 / NotifyDamagedBy 受击索敌 + 仇恨防抖)
   -> 写入 Blackboard TargetActor -> BT_Enemy 追击
     -> UBTTask_EnemyAttack (独立实例内存 FBTEnemyAttackMemory)
       -> UEnemyCombatComponent::TryStartAttack() [按距离+权重从 UEnemyCombatConfig 选招]
@@ -66,15 +66,15 @@ AAEnemyAIController (Sight 感知 / NotifyDamagedBy 受击索敌 + 仇恨防抖)
 ## 4. C++ 源码目录索引（`Source/TPS_Shoot/`）
 
 - **根级**：`TPS_Shoot.h/.cpp`、`TPS_ShootCharacter.h/.cpp`、`TPS_ShootGameMode.h/.cpp`、`TPS_ShootPlayerController.h/.cpp`、`EnemyBase.h/.cpp`
-- **`AI/`**：`AEnemyAIController.h/.cpp`、`BTTask_EnemyAttack.h/.cpp`
+- **`AI/`**：`EnemyAIController.h/.cpp`、`BTTask_EnemyAttack.h/.cpp`
 - **`Combat/`**：`AimComponent.h/.cpp`、`CombatComponent.h/.cpp`、`EnemyCombatComponent.h/.cpp`、`EnemyCombatConfig.h/.cpp`
 - **`Effect/`**：`HitFeedbackConfig.h/.cpp`、`HitFeedbackComponent.h/.cpp`
 - **`Extraction/`**：`ExtractionTypes.h`、`LootItemDataAsset.h`、`InteractableInterface.h`、`InteractionComponent.h/.cpp`、`LootInventoryComponent.h/.cpp`、`TPS_ShootGameState.h/.cpp`、`LootContainerActor.h/.cpp`、`AetherCoreActor.h/.cpp`、`ExtractionZone.h/.cpp`
 - **`Health/`**：`HealthComponent.h/.cpp`
-- **`Projectile/`**：`AProjectileBase.h/.cpp`
+- **`Projectile/`**：`ProjectileBase.h/.cpp`
 - **`TPSTarget/`**：`TPSTarget.h/.cpp`（靶标 Actor）
 - **`TPSWeapon/`**：`WeaponBase.h/.cpp`
-- **`UI/`**：`ATPSHUD.h/.cpp`、`UTPSMainHUD.h/.cpp`、`AMmoWidget.h/.cpp`、`CrosshairWidget.h/.cpp`、`UStateBarWidget.h/.cpp`
+- **`UI/`**：`TPSHUD.h/.cpp`、`TPSMainHUD.h/.cpp`、`AmmoWidget.h/.cpp`、`CrosshairWidget.h/.cpp`、`StateBarWidget.h/.cpp`
 
 ---
 

@@ -5,7 +5,7 @@
  */
 
 
-#include "AI/AEnemyAIController.h"
+#include "AI/EnemyAIController.h"
 
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
@@ -22,7 +22,7 @@ namespace
 	const FName DistanceKey(TEXT("Distance"));
 }
 
-AAEnemyAIController::AAEnemyAIController()
+AEnemyAIController::AEnemyAIController()
 {
 	Blackboard = CreateDefaultSubobject<UBlackboardComponent>("BlackboardComponent");
 	check(Blackboard);
@@ -41,7 +41,7 @@ AAEnemyAIController::AAEnemyAIController()
 	SetPerceptionComponent(*Perception);
 }
 
-void AAEnemyAIController::OnPossess(APawn* InPawn)
+void AEnemyAIController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 
@@ -61,16 +61,16 @@ void AAEnemyAIController::OnPossess(APawn* InPawn)
 	{
 		if (UAIPerceptionComponent* Perception = GetPerceptionComponent())
 		{
-			Perception->OnTargetPerceptionUpdated.AddUniqueDynamic(this, &AAEnemyAIController::HandleSightUpdated);
+			Perception->OnTargetPerceptionUpdated.AddUniqueDynamic(this, &AEnemyAIController::HandleSightUpdated);
 		}
 	}
 }
 
-void AAEnemyAIController::OnUnPossess()
+void AEnemyAIController::OnUnPossess()
 {
 	if (UAIPerceptionComponent* Perception = GetPerceptionComponent())
 	{
-		Perception->OnTargetPerceptionUpdated.RemoveDynamic(this, &AAEnemyAIController::HandleSightUpdated);
+		Perception->OnTargetPerceptionUpdated.RemoveDynamic(this, &AEnemyAIController::HandleSightUpdated);
 		Perception->ForgetAll();
 	}
 
@@ -81,7 +81,7 @@ void AAEnemyAIController::OnUnPossess()
 	}
 }
 
-void AAEnemyAIController::NotifyDamagedBy(AController* InstigatedBy)
+void AEnemyAIController::NotifyDamagedBy(AController* InstigatedBy)
 {
 	const AEnemyBase* Enemy = Cast<AEnemyBase>(GetPawn());
 	UBlackboardComponent* BlackboardComponent = GetBlackboardComponent();
@@ -103,12 +103,12 @@ void AAEnemyAIController::NotifyDamagedBy(AController* InstigatedBy)
 	}
 }
 
-void AAEnemyAIController::StopAIOnDeath()
+void AEnemyAIController::StopAIOnDeath()
 {
 	StopAI(TEXT("EnemyDead"));
 }
 
-void AAEnemyAIController::StopAI(const FString& Reason)
+void AEnemyAIController::StopAI(const FString& Reason)
 {
 	StopMovement();
 	ClearFocus(EAIFocusPriority::Gameplay);
@@ -116,7 +116,7 @@ void AAEnemyAIController::StopAI(const FString& Reason)
 
 	if (UAIPerceptionComponent* Perception = GetPerceptionComponent())
 	{
-		Perception->OnTargetPerceptionUpdated.RemoveDynamic(this, &AAEnemyAIController::HandleSightUpdated);
+		Perception->OnTargetPerceptionUpdated.RemoveDynamic(this, &AEnemyAIController::HandleSightUpdated);
 		Perception->ForgetAll();
 	}
 
@@ -131,7 +131,7 @@ void AAEnemyAIController::StopAI(const FString& Reason)
 	}
 }
 
-void AAEnemyAIController::ReevaluateTarget(const ATPS_ShootCharacter* ExcludedTarget)
+void AEnemyAIController::ReevaluateTarget(const ATPS_ShootCharacter* ExcludedTarget)
 {
 	UBlackboardComponent* BlackboardComponent = GetBlackboardComponent();
 	const AEnemyBase* Enemy = Cast<AEnemyBase>(GetPawn());
@@ -156,7 +156,7 @@ void AAEnemyAIController::ReevaluateTarget(const ATPS_ShootCharacter* ExcludedTa
 	}
 }
 
-void AAEnemyAIController::HandleSightUpdated(AActor* Actor, FAIStimulus Stimulus)
+void AEnemyAIController::HandleSightUpdated(AActor* Actor, FAIStimulus Stimulus)
 {
 	UBlackboardComponent* BlackboardComponent = GetBlackboardComponent();
 	const AEnemyBase* Enemy = Cast<AEnemyBase>(GetPawn());
@@ -181,7 +181,7 @@ void AAEnemyAIController::HandleSightUpdated(AActor* Actor, FAIStimulus Stimulus
 	}
 }
 
-ATPS_ShootCharacter* AAEnemyAIController::SelectBestPerceivedTarget(
+ATPS_ShootCharacter* AEnemyAIController::SelectBestPerceivedTarget(
 	const AEnemyBase* Enemy,
 	const ATPS_ShootCharacter* ExcludedTarget) const
 {
@@ -217,7 +217,7 @@ ATPS_ShootCharacter* AAEnemyAIController::SelectBestPerceivedTarget(
 	return BestTarget;
 }
 
-bool AAEnemyAIController::ShouldSwitchTarget(const AEnemyBase* Enemy, const ATPS_ShootCharacter* CurrentTarget,
+bool AEnemyAIController::ShouldSwitchTarget(const AEnemyBase* Enemy, const ATPS_ShootCharacter* CurrentTarget,
 	const ATPS_ShootCharacter* CandidateTarget) const
 {
 	if (!IsValid(Enemy) || !IsValid(CandidateTarget) || CandidateTarget->IsDead())
@@ -242,7 +242,7 @@ bool AAEnemyAIController::ShouldSwitchTarget(const AEnemyBase* Enemy, const ATPS
 		&& (CurrentDist - CandidateDist) >= TargetSwitchDistanceAdvantage;
 }
 
-void AAEnemyAIController::SetTargetPlayer(const AEnemyBase* Enemy, ATPS_ShootCharacter* NewTarget)
+void AEnemyAIController::SetTargetPlayer(const AEnemyBase* Enemy, ATPS_ShootCharacter* NewTarget)
 {
 	UBlackboardComponent* BlackboardComponent = GetBlackboardComponent();
 	if (!IsValid(BlackboardComponent) || !IsValid(Enemy) || !IsValid(NewTarget))

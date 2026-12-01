@@ -2,7 +2,7 @@
 
 #include "TPS_ShootGameMode.h"
 
-#include "AI/AEnemyAIController.h"
+#include "AI/EnemyAIController.h"
 #include "Combat/EnemyCombatComponent.h"
 #include "EnemyBase.h"
 #include "Engine/World.h"
@@ -69,7 +69,7 @@ void ATPS_ShootGameMode::HandlePlayerLeaving(AController* LeavingController, ATP
 		// 通知锁定该离场玩家的敌人立刻重选视野内的其他存活队友。
 		if (UWorld* World = GetWorld())
 		{
-			for (TActorIterator<AAEnemyAIController> It(World); It; ++It)
+			for (TActorIterator<AEnemyAIController> It(World); It; ++It)
 			{
 				It->ReevaluateTarget(LeavingCharacter);
 			}
@@ -178,7 +178,7 @@ void ATPS_ShootGameMode::HandlePlayerDied(ATPS_ShootCharacter* DeadCharacter)
 	// 玩家阵亡后立即触发敌人重索敌，避免敌人盯着尸体不转火视野内其他存活队友。
 	if (UWorld* World = GetWorld())
 	{
-		for (TActorIterator<AAEnemyAIController> It(World); It; ++It)
+		for (TActorIterator<AEnemyAIController> It(World); It; ++It)
 		{
 			It->ReevaluateTarget(DeadCharacter);
 		}
@@ -589,7 +589,7 @@ void ATPS_ShootGameMode::FinalizeMatch(EExtractionMatchPhase EndPhase, EExtracti
 			{
 				EnemyCombat->CancelAttack();
 			}
-			if (AAEnemyAIController* EnemyAIC = Cast<AAEnemyAIController>(Enemy->GetController()))
+			if (AEnemyAIController* EnemyAIC = Cast<AEnemyAIController>(Enemy->GetController()))
 			{
 				EnemyAIC->StopAI(TEXT("MatchEnded"));
 			}

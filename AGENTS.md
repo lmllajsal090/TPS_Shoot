@@ -70,13 +70,13 @@
 
 ### 5.2 蓝图与历史命名红线（切勿盲目改名）
 - **禁止随意改名已暴露给蓝图的反射符号**（`UCLASS` / `USTRUCT` / `UPROPERTY` / `UFUNCTION`）。确需重构必须评估 `.uasset` 影响并在 `Config/DefaultEngine.ini` 配置 `[CoreRedirects]`。
-- **当前已存在且绑定了蓝图资产的历史双前缀类名（请严格照用，切勿“顺手修正”）**：
-  - `AAEnemyAIController`（`AIC_EnemyController` 父类）
-  - `AAProjectileBase`（子弹蓝图父类）
-  - `AATPSHUD`（`BP_TpsHUD` 父类）
-  - `UUStateBarWidget`（`WBP_StateWidget` 父类）
-  - `UUTPSMainHUD`（`WBP_MainHUD` 父类）
-  - 文件名 `Source/TPS_Shoot/UI/AMmoWidget.h`（类名已是 `UAmmoWidget`，注意 `#include` 路径大小写）
+- **已完成规范化的原双前缀类（均已在 `Config/DefaultEngine.ini` 配置 `[CoreRedirects]` 保证现有蓝图无损加载）**：
+  - `AAEnemyAIController` -> `AEnemyAIController`（`AI/EnemyAIController.h/.cpp`）
+  - `AAProjectileBase` -> `AProjectileBase`（`Projectile/ProjectileBase.h/.cpp`）
+  - `AATPSHUD` -> `ATPSHUD`（`UI/TPSHUD.h/.cpp`）
+  - `UUStateBarWidget` -> `UStateBarWidget`（`UI/StateBarWidget.h/.cpp`）
+  - `UUTPSMainHUD` -> `UTPSMainHUD`（`UI/TPSMainHUD.h/.cpp`）
+  - `UI/AMmoWidget.h/.cpp` -> `UI/AmmoWidget.h/.cpp`（`UAmmoWidget`）
 - **禁止直接修改二进制 `.uasset` / `.umap` 文件**；编辑器配置改动需给出明确操作步骤。
 
 ### 5.3 C++ 与蓝图职责边界

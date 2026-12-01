@@ -9,17 +9,17 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "UTPSMainHUD.generated.h"
+#include "TPSMainHUD.generated.h"
 
 class UHealthComponent;
-class UUStateBarWidget;
+class UStateBarWidget;
 class ATPS_ShootCharacter;
 class AWeaponBase;
 class UCrosshairWidget;
 class UAmmoWidget;
 
 UCLASS()
-class TPS_SHOOT_API UUTPSMainHUD : public UUserWidget
+class TPS_SHOOT_API UTPSMainHUD : public UUserWidget
 {
 	GENERATED_BODY()
 
@@ -31,7 +31,7 @@ public:
 	TObjectPtr<UCrosshairWidget> Crosshair;
 	
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UUStateBarWidget> StateBarWidget;
+	TObjectPtr<UStateBarWidget> StateBarWidget;
 
 	UFUNCTION()
 	void SetObservedCharacter(ATPS_ShootCharacter* Character);

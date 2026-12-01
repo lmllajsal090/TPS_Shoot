@@ -7,7 +7,7 @@
 
 #include "EnemyBase.h"
 
-#include "AI/AEnemyAIController.h"
+#include "AI/EnemyAIController.h"
 #include "Combat/EnemyCombatComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Effect/HitFeedbackComponent.h"
@@ -53,7 +53,7 @@ void AEnemyBase::HandleTakeAnyDamage(AActor* DamagedActor, float Damage, const U
 		return;
 	}
 
-	if (AAEnemyAIController* AIController = Cast<AAEnemyAIController>(GetController()))
+	if (AEnemyAIController* AIController = Cast<AEnemyAIController>(GetController()))
 	{
 		AIController->NotifyDamagedBy(InstigatedBy);
 	}
@@ -75,7 +75,7 @@ void AEnemyBase::HandleDeath()
 			CombatComponent->CancelAttack();
 		}
 
-		if (AAEnemyAIController* AIController = Cast<AAEnemyAIController>(GetController()))
+		if (AEnemyAIController* AIController = Cast<AEnemyAIController>(GetController()))
 		{
 			AIController->StopAIOnDeath();
 		}

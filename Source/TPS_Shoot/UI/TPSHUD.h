@@ -9,22 +9,22 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
-#include "ATPSHUD.generated.h"
+#include "TPSHUD.generated.h"
 
 class APawn;
-class UUTPSMainHUD;
+class UTPSMainHUD;
 
 UCLASS()
-class TPS_SHOOT_API AATPSHUD : public AHUD
+class TPS_SHOOT_API ATPSHUD : public AHUD
 {
 	GENERATED_BODY()
 
 public:
 	UPROPERTY(EditAnywhere, Category = "UI/HUD")
-	TSubclassOf<UUTPSMainHUD> MainHUDClass;
+	TSubclassOf<UTPSMainHUD> MainHUDClass;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UUTPSMainHUD> MainHUD;
+	TObjectPtr<UTPSMainHUD> MainHUD;
 
 	virtual void BeginPlay() override;
 

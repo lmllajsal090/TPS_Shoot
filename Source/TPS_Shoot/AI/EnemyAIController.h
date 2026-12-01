@@ -10,7 +10,7 @@
 #include "CoreMinimal.h"
 #include "AIController.h"
 #include "Perception/AIPerceptionTypes.h"
-#include "AEnemyAIController.generated.h"
+#include "EnemyAIController.generated.h"
 
 class AEnemyBase;
 class ATPS_ShootCharacter;
@@ -21,11 +21,11 @@ class UBehaviorTree;
  * 
  */
 UCLASS()
-class TPS_SHOOT_API AAEnemyAIController : public AAIController
+class TPS_SHOOT_API AEnemyAIController : public AAIController
 {
 	GENERATED_BODY()
 public:
-	AAEnemyAIController();
+	AEnemyAIController();
 
 	/** 受击索敌：敌人受到玩家伤害时通知 AI 考虑切换/锁定该攻击者 */
 	void NotifyDamagedBy(AController* InstigatedBy);

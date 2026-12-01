@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Projectile/AProjectileBase.h"
+#include "Projectile/ProjectileBase.h"
 
 #include "Components/SphereComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -11,7 +11,7 @@
 #include "TPSWeapon/WeaponBase.h"
 
 // Sets default values
-AAProjectileBase::AAProjectileBase()
+AProjectileBase::AProjectileBase()
 {
 	bReplicates = true;
 	SetReplicateMovement(true);
@@ -40,7 +40,7 @@ AAProjectileBase::AAProjectileBase()
 }
 
 // Called when the game starts or when spawned
-void AAProjectileBase::BeginPlay()
+void AProjectileBase::BeginPlay()
 {
 	Super::BeginPlay();
 	
@@ -57,7 +57,7 @@ void AAProjectileBase::BeginPlay()
 	
 	SphereCollision->OnComponentHit.AddDynamic(
 		this,
-		&AAProjectileBase::OnHit
+		&AProjectileBase::OnHit
 	);
 
 	if (GetOwner())
@@ -72,7 +72,7 @@ void AAProjectileBase::BeginPlay()
 	
 }
 
-void AAProjectileBase::OnHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
+void AProjectileBase::OnHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
 	FVector NormalImpulse, const FHitResult& Hit)
 {
 	if (!HasAuthority() || bHasHit)

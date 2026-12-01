@@ -32,7 +32,8 @@
   6. **代码注释与职责边界沉淀**：按 `AGENTS.md` §7 统一补全 `TPS_ShootCharacter.h`、`TPS_ShootGameMode.h` 及 `Extraction/` 全部 8 个头文件的顶部职责与边界注释；并在 `Docs/优化与debug/01_Extraction_Lifecycle_And_Sync_Fixes.md` 沉淀完整复盘记录。
   7. **角色类瘦身重构（抽离 `UInteractionComponent` + `UAimComponent`）**：
      - 将交互探测、读条进度、3 个交互 RPC 及 `OnInteractResult` 抽离为 `Source/TPS_Shoot/Extraction/InteractionComponent.h/.cpp`；
-     - 将 ADS 开镜状态、镜头/FOV 平滑插值、开镜移速/灵敏度与 `GetAimPoint()` 准星射线抽离为 `Source/TPS_Shoot/Combat/AimComponent.h/.cpp`；彻底关闭 `ATPS_ShootCharacter` 常驻 `Tick`，`UAimComponent` 仅在开/关镜过渡期间按需开启 Tick 并到位即关（常态零 Tick 开销）；`TPS_ShootCharacter.cpp` 由 1,014 行压缩至 ~650 行，零蓝图破坏。
+     - 将 ADS 开镜状态、镜头/FOV 平滑插值、开镜移速/灵敏度与 `GetAimPoint()` 准星射线抽离为 `Source/TPS_Shoot/Combat/AimComponent.h/.cpp`；彻底关闭 `ATPS_ShootCharacter` 常驻 `Tick`，`UAimComponent` 仅在开/关镜过渡期间按需开启 Tick 并到位即关（常态零 Tick 开销）；`TPS_ShootCharacter.cpp` 由 1,014 行压缩至 671 行，零蓝图破坏。
+  8. **全工程历史双前缀类名与文件名规范化（100% 蓝图无损）**：通过 `git mv` 将 `AAEnemyAIController`、`AAProjectileBase`、`AATPSHUD`、`UUStateBarWidget`、`UUTPSMainHUD` 及 `UI/AMmoWidget.h/.cpp` 统一规范为单前缀类名与无前缀文件名，并在 `Config/DefaultEngine.ini` 的 `[CoreRedirects]` 配置完整类重定向表（含原 `UStatBarWidget` 链式更新与去重）。
 
 ### 2026-11-30 — 完成 Phase 2 轻量级「搜-打-撤」全套 C++ 闭环与调度系统全景指南
 - **完成内容**：
