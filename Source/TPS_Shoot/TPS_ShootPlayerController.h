@@ -48,6 +48,9 @@ protected:
 	/** Gameplay initialization */
 	virtual void BeginPlay() override;
 
+	/** 玩家断线/离场销毁 Pawn 前的钩子：提前通知 GameMode 安全掉包，早于 GameMode::Logout */
+	virtual void PawnLeavingGame() override;
+
 	/** Input mapping context setup */
 	virtual void SetupInputComponent() override;
 

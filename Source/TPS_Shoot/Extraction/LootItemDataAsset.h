@@ -1,4 +1,10 @@
-﻿#pragma once
+﻿/**
+ * 职责：单个战利品的静态配置数据资产（名称、品质、估值、图标及是否为顶级大金以太之心）。
+ * 配置约束：每个资产作为稳定命名包资源供 FLootItemEntry 引用并在网络间以轻量 GUID 同步；仅以太之心资产勾选 bIsAetherCore。
+ * 职责边界：只存静态配置，不保存运行时数量、持有人或场景实例状态。
+ */
+
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"

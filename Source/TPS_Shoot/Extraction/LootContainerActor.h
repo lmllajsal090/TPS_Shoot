@@ -1,3 +1,14 @@
+/**
+ * 职责：可搜索战利品容器 Actor（实现 IInteractableInterface），同时复用作地图物资箱与玩家阵亡掉落包（舔包）。
+ *
+ * 主要功能：
+ * - 服务端原子校验开箱/舔包（防双人同帧抢箱），将箱内物品转入交互者 ULootInventoryComponent 并同步 bIsLooted。
+ * - LootContents 仅服务端持有不复制给客户端（防透视外挂 + 省带宽）；通过 InitializeAsDeathCrate 动态装配阵亡掉落物。
+ * - 通过 OnLootedStateChanged 蓝图钩子通知子蓝图切换开盖外观、高亮或音效。
+ *
+ * 职责边界：只负责自身物资装载与移交，不通知 GameMode，也不参与撤离状态裁决。
+ */
+
 #pragma once
 
 #include "CoreMinimal.h"

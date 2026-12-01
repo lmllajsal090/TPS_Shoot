@@ -1,5 +1,16 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
+/**
+ * 职责：单个玩家的轻量级战利品背包组件（挂载于 ATPS_ShootCharacter），负责战利品增删、合并与总价值汇总。
+ *
+ * 主要功能：
+ * - 服务端维护 LootItems（自动合并同类物品）、TotalLootValue 与 bCarryingAetherCore，并通过 OnInventoryUpdated 通知本地 HUD。
+ * - LootItems 使用 COND_OwnerOnly 仅同步给物品所有者以节省带宽；TotalLootValue 与 bCarryingAetherCore 全员同步供结算与队友感知。
+ * - 玩家阵亡或断线时通过 ExtractAllItemsForDrop / RemoveAetherCoreItem 安全导出常规战利品并清空背包。
+ *
+ * 职责边界：只管本角色的物品与价值，不知道 GameMode、撤离点、箱子或具体 UI 控件的存在。
+ */
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -43,6 +54,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Loot")
 	bool IsEmpty() const { return LootItems.Num() == 0; }
+
+	/** 只读检查当前是否存在可掉落的战利品（不修改背包，供 GameMode 先验证并生成掉落容器后再提交转移） */
+	bool HasDroppableItems(bool bExcludeAetherCore = true) const;
 
 	// ==================== 服务端权威写入接口 ====================
 

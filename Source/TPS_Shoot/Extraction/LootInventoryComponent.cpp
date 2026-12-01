@@ -4,6 +4,7 @@
 #include "Extraction/LootInventoryComponent.h"
 #include "Extraction/LootItemDataAsset.h"
 #include "Net/UnrealNetwork.h"
+#include "TPS_ShootGameMode.h"
 
 // Sets default values for this component's properties
 ULootInventoryComponent::ULootInventoryComponent()
@@ -67,6 +68,7 @@ void ULootInventoryComponent::RecalculateSummary()
 		return;
 	}
 	
+	const int32 PreviousTotalValue = TotalLootValue;
 	TotalLootValue = 0;
 	bCarryingAetherCore = false;
 	
@@ -86,6 +88,35 @@ void ULootInventoryComponent::RecalculateSummary()
 		}
 	}
 	OnInventoryUpdated.Broadcast(TotalLootValue);
+
+	// 价值变化时通知 GameMode 重评撤离价值门槛（支持玩家已在圈内时队友搜满价值自动触发撤离）。
+	if (TotalLootValue != PreviousTotalValue)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (ATPS_ShootGameMode* GM = World->GetAuthGameMode<ATPS_ShootGameMode>())
+			{
+				GM->HandleSquadLootValueChanged();
+			}
+		}
+	}
+}
+
+bool ULootInventoryComponent::HasDroppableItems(bool bExcludeAetherCore) const
+{
+	for (const FLootItemEntry& Entry : LootItems)
+	{
+		if (!IsValid(Entry.ItemData) || Entry.Quantity <= 0)
+		{
+			continue;
+		}
+		if (bExcludeAetherCore && Entry.ItemData->bIsAetherCore)
+		{
+			continue;
+		}
+		return true;
+	}
+	return false;
 }
 
 bool ULootInventoryComponent::RemoveAetherCoreItem()

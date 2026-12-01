@@ -7,6 +7,8 @@
 #include "InputMappingContext.h"
 #include "Blueprint/UserWidget.h"
 #include "TPS_Shoot.h"
+#include "TPS_ShootCharacter.h"
+#include "TPS_ShootGameMode.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 void ATPS_ShootPlayerController::BeginPlay()
@@ -31,6 +33,27 @@ void ATPS_ShootPlayerController::BeginPlay()
 		}
 
 	}
+}
+
+void ATPS_ShootPlayerController::PawnLeavingGame()
+{
+	// UE 5.8 中 PlayerController::Destroyed 会在 GameMode::Logout 之前调用 PawnLeavingGame 并销毁 Pawn，
+	// 因此必须在 Super::PawnLeavingGame() 销毁 Pawn 前先由服务端完成掉包与大金归还。
+	if (HasAuthority())
+	{
+		if (ATPS_ShootCharacter* LeavingChar = Cast<ATPS_ShootCharacter>(GetPawn()))
+		{
+			if (UWorld* World = GetWorld())
+			{
+				if (ATPS_ShootGameMode* GM = World->GetAuthGameMode<ATPS_ShootGameMode>())
+				{
+					GM->HandlePlayerLeaving(this, LeavingChar);
+				}
+			}
+		}
+	}
+
+	Super::PawnLeavingGame();
 }
 
 void ATPS_ShootPlayerController::SetupInputComponent()

@@ -8,6 +8,7 @@
 #include "Extraction/LootInventoryComponent.h"
 #include "Extraction/LootItemDataAsset.h"
 #include "Net/UnrealNetwork.h"
+#include "TPS_Shoot.h"
 #include "TPS_ShootGameMode.h"
 
 AAetherCoreActor::AAetherCoreActor()
@@ -63,21 +64,27 @@ bool AAetherCoreActor::ServerExecuteInteract(ATPS_ShootCharacter* Interactor)
 
 bool AAetherCoreActor::TryPickUp(ATPS_ShootCharacter* Picker)
 {
-	// 服务端单线程原子校验：防止双人同帧抢拾造成状态错乱。
+	// 服务端单线程原子校验：先验证配置与目标背包全部就绪，再提交 Carrier 防止配置缺失导致状态损坏。
 	if (!HasAuthority() || IsValid(Carrier) || !CanInteract(Picker))
 	{
 		return false;
 	}
 
-	Carrier = Picker;
-
-	if (IsValid(AetherCoreItemData))
+	if (!IsValid(AetherCoreItemData))
 	{
-		if (ULootInventoryComponent* Inventory = Picker->FindComponentByClass<ULootInventoryComponent>())
-		{
-			Inventory->AddLootItem(AetherCoreItemData, 1);
-		}
+		UE_LOG(LogTPS_Shoot, Error, TEXT("AAetherCoreActor::TryPickUp 失败：未配置 AetherCoreItemData（%s）"), *GetNameSafe(this));
+		return false;
 	}
+
+	ULootInventoryComponent* Inventory = Picker->FindComponentByClass<ULootInventoryComponent>();
+	if (!IsValid(Inventory))
+	{
+		UE_LOG(LogTPS_Shoot, Error, TEXT("AAetherCoreActor::TryPickUp 失败：拾取者缺少 ULootInventoryComponent（%s）"), *GetNameSafe(Picker));
+		return false;
+	}
+
+	Carrier = Picker;
+	Inventory->AddLootItem(AetherCoreItemData, 1);
 
 	ApplyCarrierVisualState();
 	ForceNetUpdate();

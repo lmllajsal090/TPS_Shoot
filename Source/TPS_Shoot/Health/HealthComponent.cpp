@@ -7,6 +7,7 @@
 
 #include "Health/HealthComponent.h"
 
+#include "Extraction/TPS_ShootGameState.h"
 #include "Net/UnrealNetwork.h"
 
 // Sets default values for this component's properties
@@ -79,6 +80,17 @@ void UHealthComponent::ApplyDamageInternal(float Damage, FDamageTakenEvent Event
 		bIsDead || !FMath::IsFinite(Damage) || Damage <= 0.f)
 	{
 		return;
+	}
+
+	if (const UWorld* World = GetWorld())
+	{
+		if (const ATPS_ShootGameState* GS = World->GetGameState<ATPS_ShootGameState>())
+		{
+			if (GS->IsMatchEnded())
+			{
+				return;
+			}
+		}
 	}
 
 	const float OldHealth = CurrentHealth;

@@ -1,8 +1,14 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 /**
- * 职责：搜-打-撤对局的服务端权威总裁判（GameMode）。
- * 负责维护全局阶段流转、以太之心倒计时、撤离点读条判定、玩家阵亡/断线掉落包与重开。
+ * 职责：搜-打-撤对局的服务端权威总裁判（仅服务端存在）。
+ *
+ * 主要功能：
+ * - 接收以太之心拾取、撤离区进出、背包价值变动、玩家阵亡与断线（PawnLeavingGame / Logout）等事实通知，统一收口到 EvaluateExtractionState() 裁决阶段流转。
+ * - 管理全局警报倒计时与撤离读条的真实服务端定时器（FTimerHandle），并将阶段与截止时间戳写入 ATPS_ShootGameState 广播给全员。
+ * - 处理阵亡/断线掉包防死局（先验证并生成掉落容器再提交背包转移，带幂等防重复掉包）、统一对局结束停机清理与 ServerTravel 重开。
+ *
+ * 职责边界：不管具体输入、箱子开闭细节或客户端特效/UI 排版；只听下层实体上报的事实，单向写入 ATPS_ShootGameState。
  */
 
 #pragma once
@@ -32,8 +38,14 @@ public:
 	/** 玩家进出撤离区后由 AExtractionZone（服务端）调用 */
 	void HandleExtractionZoneOccupancyChanged(AExtractionZone* Zone);
 
+	/** 任意玩家背包总价值变化时由 ULootInventoryComponent（服务端）调用，重评撤离价值门槛 */
+	void HandleSquadLootValueChanged();
+
 	/** 玩家阵亡后由 ATPS_ShootCharacter::HandleDeath（服务端）调用 */
 	void HandlePlayerDied(ATPS_ShootCharacter* DeadCharacter);
+
+	/** 玩家断线离场销毁 Pawn 前由 ATPS_ShootPlayerController::PawnLeavingGame（服务端）提前调用 */
+	void HandlePlayerLeaving(AController* LeavingController, ATPS_ShootCharacter* LeavingCharacter);
 
 	/** 结算界面的重开入口（仅服务端 ServerTravel 重开当前关卡） */
 	UFUNCTION(BlueprintCallable, Category = "Extraction")
@@ -44,7 +56,7 @@ protected:
 	virtual void Logout(AController* Exiting) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** 拾取以太之心后触发的全局倒计时（秒） */
+	/** 拾取以太之心后触发的全局倒计时（秒）；设为 0 表示拾取大金不开启限时倒计时 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Extraction", meta = (ClampMin = "0.0"))
 	float ObjectiveCountdownDuration = 90.f;
 
@@ -79,10 +91,10 @@ private:
 	/** 统一撤离裁决：根据当前圈内玩家、大金持有状态与价值门槛，开启/保持/中断撤离读条 */
 	void EvaluateExtractionState();
 
-	/** 阵亡或断线共用的掉落逻辑：独立贴地掉落以太之心 + 生成常规战利品掉落包 */
+	/** 阵亡或断线共用的幂等掉包逻辑：贴地掉落以太之心 + 事务安全生成常规战利品掉落包 */
 	void HandleCharacterLootDrop(ATPS_ShootCharacter* Character);
 
-	/** 检查是否所有仍在场玩家均已阵亡（Logout 时排除正在离场的 Controller） */
+	/** 检查是否所有仍在场玩家均已阵亡（断线离场时排除正在离场的 Controller） */
 	bool AreAllPlayersDead(const AController* ExcludedController = nullptr) const;
 
 	/** 汇总当前所有存活玩家的战利品总价值 */
@@ -91,14 +103,21 @@ private:
 	bool IsCharacterInsideAnyZone(const ATPS_ShootCharacter* Character) const;
 	bool HasAnyAlivePlayerInAnyZone() const;
 
-	void StartOrResumeCountdown();
+	/** 启动或恢复全局倒计时；返回 true 表示本局存在激活的限时倒计时 */
+	bool StartOrResumeCountdown();
 	void HandleCountdownExpired();
 	void CompleteExtraction();
 	void FailMatch(EExtractionFailReason Reason);
+
+	/** 统一对局结束收口：停定时器 -> 原子同步结算摘要 -> 权威停止所有玩家战斗/交互与敌人 AI */
+	void FinalizeMatch(EExtractionMatchPhase EndPhase, EExtractionFailReason Reason, int32 ExtractedValue);
 	void ClearAllExtractionTimers();
 
 	TWeakObjectPtr<AAetherCoreActor> ActiveAetherCore;
 	TArray<TWeakObjectPtr<AExtractionZone>> RegisteredZones;
+
+	/** 幂等保护：记录已完成掉包的角色，避免 PawnLeavingGame / Logout / HandleDeath 重复掉落 */
+	TSet<TWeakObjectPtr<ATPS_ShootCharacter>> LootDroppedCharacters;
 
 	FTimerHandle CountdownTimerHandle;
 	FTimerHandle ExtractionTimerHandle;

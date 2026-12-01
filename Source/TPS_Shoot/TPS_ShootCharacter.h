@@ -1,14 +1,15 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 /**
- * 职责：玩家角色及其输入、移动、肩部相机、瞄准状态与武器装备入口。
+ * 职责：玩家角色总载体，负责移动、EnhancedInput 按键绑定、肩部相机/ADS 表现、组件装配与交互/死亡上报入口。
  *
  * 主要功能：
- * - 将本地输入转换为角色行为或 CombatComponent 请求。
- * - 维护可复制的装备和瞄准状态，为本地 HUD 提供变化通知。
- * - 装配生命、战斗与受击表现组件，处理死亡时的角色清理。
+ * - 装配并串联 CombatComponent、HealthComponent、HitFeedbackComponent、LootInventoryComponent 等核心组件。
+ * - 将本地输入路由到移动、瞄准、射击/切枪/换弹（CombatComponent）与按 E 搜刮交互（IInteractableInterface）。
+ * - 本地客户端每 0.1s 球形探测最近可交互目标并维护按住 E 的服务端权威读条 RPC；死亡时做本地清理并由服务端上报 ATPS_ShootGameMode。
  *
- * 职责边界：连续射击和切换流程由 CombatComponent 调度，单把武器状态由 WeaponBase 管理；不负责具体 HUD 排版或伤害数值结算。
+ * 职责边界：连发射频与切枪流程归 CombatComponent，单把武器弹药归 WeaponBase，背包存储归 LootInventoryComponent，
+ * 具体开箱/抢大金逻辑下沉给各 IInteractableInterface 实现类，对局裁决归 GameMode，不负责具体 HUD 排版或伤害数值结算。
  */
 
 #pragma once
@@ -34,6 +35,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnEquippedWeaponChanged, AWeaponBase*);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCrosshairShot, float, float, float);
 DECLARE_MULTICAST_DELEGATE(FOnCrosshairReset);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnInteractResult, AActor*, TargetActor, bool, bSucceeded);
 
 /**
  *  A simple player-controllable third person character
@@ -73,6 +75,13 @@ public:
 	/** 当前交互读条进度（0.0 ~ 1.0），供 HUD 读条控件直接读取 */
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
 	float GetInteractProgress() const;
+
+	/** 服务端权威返回本次交互结果（成功/失败/取消），供 HUD 立即关闭读条或弹提示 */
+	UPROPERTY(BlueprintAssignable, Category = "Extraction|Interact")
+	FOnInteractResult OnInteractResult;
+
+	/** 对局结束时由服务端 GameMode 统一调用，权威终止本角色战斗、交互与移动 */
+	void HandleMatchEnded();
 
 	UFUNCTION(BlueprintPure, Category = "Combat|Animation")
 	bool ShouldPlayReloadAnimation() const;
@@ -290,6 +299,14 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void ServerCancelInteract();
 
+	UFUNCTION(Client, Reliable)
+	void ClientNotifyInteractEnded(AActor* TargetActor, bool bSucceeded);
+
+	UFUNCTION(Client, Reliable)
+	void ClientHandleMatchEnded();
+
+	bool IsMatchEnded() const;
+	void StopActionsForMatchEnd();
 	void HandleServerInteractComplete();
 
 	TWeakObjectPtr<AActor> FocusedInteractable;

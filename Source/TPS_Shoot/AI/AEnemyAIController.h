@@ -32,6 +32,12 @@ public:
 
 	/** 敌人死亡时立即停止行为树、感知与焦点，防止死后继续发攻击指令 */
 	void StopAIOnDeath();
+
+	/** 统一停止 AI（用于敌人死亡或对局结束等权威停机场景） */
+	void StopAI(const FString& Reason);
+
+	/** 当当前目标丢失或阵亡时，主动从仍在视野内的感知目标中重新选择最佳玩家 */
+	void ReevaluateTarget(const ATPS_ShootCharacter* ExcludedTarget = nullptr);
 	
 protected:
 
@@ -70,5 +76,7 @@ private:
 
 	bool ShouldSwitchTarget(const AEnemyBase* Enemy, const ATPS_ShootCharacter* CurrentTarget,
 		const ATPS_ShootCharacter* CandidateTarget) const;
+	ATPS_ShootCharacter* SelectBestPerceivedTarget(const AEnemyBase* Enemy,
+		const ATPS_ShootCharacter* ExcludedTarget = nullptr) const;
 	void SetTargetPlayer(const AEnemyBase* Enemy, ATPS_ShootCharacter* NewTarget);
 };

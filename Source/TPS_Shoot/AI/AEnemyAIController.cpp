@@ -105,6 +105,11 @@ void AAEnemyAIController::NotifyDamagedBy(AController* InstigatedBy)
 
 void AAEnemyAIController::StopAIOnDeath()
 {
+	StopAI(TEXT("EnemyDead"));
+}
+
+void AAEnemyAIController::StopAI(const FString& Reason)
+{
 	StopMovement();
 	ClearFocus(EAIFocusPriority::Gameplay);
 	ClearFocus(EAIFocusPriority::Default);
@@ -122,7 +127,32 @@ void AAEnemyAIController::StopAIOnDeath()
 
 	if (UBrainComponent* Brain = GetBrainComponent())
 	{
-		Brain->StopLogic(TEXT("EnemyDead"));
+		Brain->StopLogic(Reason);
+	}
+}
+
+void AAEnemyAIController::ReevaluateTarget(const ATPS_ShootCharacter* ExcludedTarget)
+{
+	UBlackboardComponent* BlackboardComponent = GetBlackboardComponent();
+	const AEnemyBase* Enemy = Cast<AEnemyBase>(GetPawn());
+	if (!IsValid(BlackboardComponent) || !IsValid(Enemy) || Enemy->IsDead())
+	{
+		return;
+	}
+
+	const ATPS_ShootCharacter* CurrentTarget = Cast<ATPS_ShootCharacter>(BlackboardComponent->GetValueAsObject(TargetActorKey));
+	if (IsValid(CurrentTarget) && !CurrentTarget->IsDead() && CurrentTarget != ExcludedTarget)
+	{
+		return;
+	}
+
+	if (ATPS_ShootCharacter* NextTarget = SelectBestPerceivedTarget(Enemy, ExcludedTarget))
+	{
+		SetTargetPlayer(Enemy, NextTarget);
+	}
+	else
+	{
+		BlackboardComponent->ClearValue(TargetActorKey);
 	}
 }
 
@@ -146,8 +176,45 @@ void AAEnemyAIController::HandleSightUpdated(AActor* Actor, FAIStimulus Stimulus
 	}
 	else if (CurrentTarget == Player)
 	{
-		BlackboardComponent->ClearValue(TargetActorKey);
+		// Sight 默认仅在感知状态变化时触发，丢失当前目标后需主动从仍在视野内的其他玩家里重新索敌。
+		ReevaluateTarget(Player);
 	}
+}
+
+ATPS_ShootCharacter* AAEnemyAIController::SelectBestPerceivedTarget(
+	const AEnemyBase* Enemy,
+	const ATPS_ShootCharacter* ExcludedTarget) const
+{
+	const UAIPerceptionComponent* Perception = GetAIPerceptionComponent();
+	if (!IsValid(Enemy) || !IsValid(Perception))
+	{
+		return nullptr;
+	}
+
+	TArray<AActor*> PerceivedActors;
+	Perception->GetCurrentlyPerceivedActors(UAISense_Sight::StaticClass(), PerceivedActors);
+
+	ATPS_ShootCharacter* BestTarget = nullptr;
+	float BestDistSq = TNumericLimits<float>::Max();
+	const FVector EnemyLoc = Enemy->GetActorLocation();
+
+	for (AActor* Actor : PerceivedActors)
+	{
+		ATPS_ShootCharacter* Candidate = Cast<ATPS_ShootCharacter>(Actor);
+		if (!IsValid(Candidate) || Candidate == ExcludedTarget || !Candidate->IsPlayerControlled() || Candidate->IsDead())
+		{
+			continue;
+		}
+
+		const float DistSq = FVector::DistSquared(EnemyLoc, Candidate->GetActorLocation());
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			BestTarget = Candidate;
+		}
+	}
+
+	return BestTarget;
 }
 
 bool AAEnemyAIController::ShouldSwitchTarget(const AEnemyBase* Enemy, const ATPS_ShootCharacter* CurrentTarget,

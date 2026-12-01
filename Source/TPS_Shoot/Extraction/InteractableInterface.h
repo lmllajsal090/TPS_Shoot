@@ -1,4 +1,14 @@
-﻿#pragma once
+﻿/**
+ * 职责：统一的可交互物多态契约，让物资箱、阵亡舔包、以太之心及后续补给点共用同一套按 E 交互与读条流程。
+ *
+ * 调用者与实现者约定：
+ * - 调用者（ATPS_ShootCharacter）：客户端调用 CanInteract/GetInteractPrompt/GetInteractDuration 驱动提示与本地读条，服务端到时二次校验后调用 ServerExecuteInteract。
+ * - 实现者（ALootContainerActor / AAetherCoreActor 等）：必须在 ServerExecuteInteract 内做服务端原子校验，并将各自的特殊通信（如大金触发倒计时）封装在实现类内部。
+ *
+ * 职责边界：不关心具体物品存储、对局阶段或 UI 样式，仅定义交互双方通信接口。
+ */
+
+#pragma once
 
 #include "CoreMinimal.h"
 #include "UObject/Interface.h"

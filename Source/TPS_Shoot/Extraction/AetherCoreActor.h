@@ -1,3 +1,14 @@
+/**
+ * 职责：全图唯一顶级高价值目标「以太之心」实体（实现 IInteractableInterface）。
+ *
+ * 主要功能：
+ * - 共用按 E 交互入口，服务端通过 TryPickUp 原子锁防止双人同帧抢拾，并将大金条目写入拾取者背包。
+ * - 拾取后主动通知 ATPS_ShootGameMode::HandleAetherCorePickedUp 触发全局警报倒计时（差异化特殊通信封装在本类内）。
+ * - 开启 SetReplicateMovement(true)，持有人阵亡或断线时通过 DropAtLocation 向下射线贴地掉落并重新显现模型与光柱。
+ *
+ * 职责边界：不管全局倒计时秒数、撤离区读条规则或胜负结算，仅负责大金实体归属、掉落与事件上报。
+ */
+
 #pragma once
 
 #include "CoreMinimal.h"

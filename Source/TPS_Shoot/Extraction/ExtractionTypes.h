@@ -1,4 +1,9 @@
-﻿#pragma once
+﻿/**
+ * 职责：搜-打-撤系统的共享数据结构定义（对局阶段/失败原因/品质枚举与 FLootItemEntry 战利品条目）。
+ * 职责边界：纯数据与反射类型声明，不包含任何业务逻辑或类间调用。
+ */
+
+#pragma once
 
 #include "CoreMinimal.h"
 #include "ExtractionTypes.generated.h"
@@ -42,4 +47,34 @@ struct FLootItemEntry
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot", meta = (ClampMin = "1"))
 	int32 Quantity = 1;
+};
+
+/**
+ * 原子同步的对局阶段与结算摘要，确保客户端在 OnRep 触发时同时拿到一致的阶段、失败原因与全队带出总价值。
+ */
+USTRUCT(BlueprintType)
+struct FExtractionMatchSummary
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Extraction")
+	EExtractionMatchPhase MatchPhase = EExtractionMatchPhase::Exploring;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Extraction")
+	EExtractionFailReason FailReason = EExtractionFailReason::None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Extraction")
+	int32 SquadExtractedTotalValue = 0;
+
+	bool operator==(const FExtractionMatchSummary& Other) const
+	{
+		return MatchPhase == Other.MatchPhase
+			&& FailReason == Other.FailReason
+			&& SquadExtractedTotalValue == Other.SquadExtractedTotalValue;
+	}
+
+	bool operator!=(const FExtractionMatchSummary& Other) const
+	{
+		return !(*this == Other);
+	}
 };

@@ -17,6 +17,20 @@
 
 ## 变更日志（Changelog）
 
+### 2026-12-01 — 跨 AI 源码审计问题全量修复（4 项 P1 + 5 项 P2）与文件头职责注释统一
+- **完成内容**：
+  1. **P1 #1 断线掉包生命周期提前 + 幂等保护**：覆写 `ATPS_ShootPlayerController::PawnLeavingGame()` 在 `Super` 销毁 Pawn 前先通知 `ATPS_ShootGameMode::HandlePlayerLeaving`，并在 `GameMode` 引入 `LootDroppedCharacters` 幂等集合，彻底避免 UE 5.8 `Destroyed -> PawnLeavingGame -> Logout` 时序下取不到 Pawn 导致掉包丢失。
+  2. **P1 #2 权威对局结束停机清理**：新增 `ATPS_ShootGameMode::FinalizeMatch()`、`ATPS_ShootCharacter::HandleMatchEnded()`（+ `ClientHandleMatchEnded`）、`AAEnemyAIController::StopAI()` 及 `UHealthComponent` 对局结束免伤守卫，确保结算后服务端与客户端同步停止射击、换弹、切枪、交互、移动、伤害与全部敌人 AI。
+  3. **P1 #3 掉包事务安全保护**：新增 `ULootInventoryComponent::HasDroppableItems()`，改为先检查 `DeathCrateClass` 并成功 `SpawnActor` 生成掉落容器后，才调用 `ExtractAllItemsForDrop` 清空背包提交转移，避免生成失败导致战利品白白丢失。
+  4. **P1 #4 敌人丢失/击杀目标主动重索敌**：`AAEnemyAIController` 新增 `SelectBestPerceivedTarget()` 与 `ReevaluateTarget()`，丢失当前目标或玩家阵亡/离场时立即从 `GetCurrentlyPerceivedActors(Sight)` 中挑选视野内最近的存活队友接续追击。
+  5. **5 项 P2 状态一致性加固**：
+     - `ATPS_ShootGameState` 改为单结构体 `FExtractionMatchSummary` 原子复制阶段/失败原因/带出总价值（对外 Getter 与委托零破坏）；
+     - `ULootInventoryComponent` 价值变动通知 `GameMode::HandleSquadLootValueChanged()` 动态重评非零价值门槛；
+     - `ATPS_ShootCharacter` 新增 `ClientNotifyInteractEnded` RPC 与 `OnInteractResult` 委托，明确回传读条成功/拒绝/取消结果；
+     - `AAetherCoreActor::TryPickUp()` 前置校验 `AetherCoreItemData` 与 `ULootInventoryComponent` 有效后再提交 `Carrier`；
+     - `ObjectiveCountdownDuration == 0` 边界清晰定义为“无倒计时限制”，不再进入无计时器的 `CountdownActive` 阶段。
+  6. **代码注释与职责边界沉淀**：按 `AGENTS.md` §7 统一补全 `TPS_ShootCharacter.h`、`TPS_ShootGameMode.h` 及 `Extraction/` 全部 8 个头文件的顶部职责与边界注释。
+
 ### 2026-11-30 — 完成 Phase 2 轻量级「搜-打-撤」全套 C++ 闭环与调度系统全景指南
 - **完成内容**：
   1. **玩法升级为轻量级真·搜打撤（ADR-006）**：在保留「以太之心」顶级大金与全局倒计时高潮的基础上，引入统一 `IInteractableInterface`、地图物资箱与阵亡舔包复用的 `ALootContainerActor`、以及 `COND_OwnerOnly` 同步的轻量背包 `ULootInventoryComponent`，实现“见好就收随时撤离 vs 贪心夺大金极限撤离”的真搜打撤博弈（无重度拖拽背包）。

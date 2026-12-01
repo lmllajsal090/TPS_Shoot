@@ -1,3 +1,13 @@
+/**
+ * 职责：撤离点区域检测 Actor，仅在服务端追踪圈内玩家进出并主动上报 ATPS_ShootGameMode。
+ *
+ * 主要功能：
+ * - 碰撞通道仅响应 ECC_Pawn（忽略子弹等无关物体），用 TWeakObjectPtr 集合防玩家断线产生野指针。
+ * - 对外提供 IsCharacterInside / HasAnyAlivePlayerInside / GetAlivePlayersInside 等只读查询。
+ *
+ * 职责边界：只管“圈内当前有谁活着”并在人数变化时发通知；不管撤离条件、读条时长或具体游戏阶段，视觉光柱由蓝图装配。
+ */
+
 #pragma once
 
 #include "CoreMinimal.h"

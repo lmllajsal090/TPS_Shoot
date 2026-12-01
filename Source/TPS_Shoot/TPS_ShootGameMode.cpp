@@ -2,6 +2,9 @@
 
 #include "TPS_ShootGameMode.h"
 
+#include "AI/AEnemyAIController.h"
+#include "Combat/EnemyCombatComponent.h"
+#include "EnemyBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Extraction/AetherCoreActor.h"
@@ -12,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
+#include "TPS_Shoot.h"
 #include "TPS_ShootCharacter.h"
 #include "TimerManager.h"
 
@@ -23,6 +27,8 @@ ATPS_ShootGameMode::ATPS_ShootGameMode()
 void ATPS_ShootGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	LootDroppedCharacters.Reset();
 
 	UWorld* World = GetWorld();
 	if (!World)
@@ -49,9 +55,39 @@ void ATPS_ShootGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void ATPS_ShootGameMode::HandlePlayerLeaving(AController* LeavingController, ATPS_ShootCharacter* LeavingCharacter)
+{
+	if (!HasAuthority() || IsMatchEnded())
+	{
+		return;
+	}
+
+	if (IsValid(LeavingCharacter))
+	{
+		HandleCharacterLootDrop(LeavingCharacter);
+
+		// 通知锁定该离场玩家的敌人立刻重选视野内的其他存活队友。
+		if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<AAEnemyAIController> It(World); It; ++It)
+			{
+				It->ReevaluateTarget(LeavingCharacter);
+			}
+		}
+	}
+
+	if (AreAllPlayersDead(LeavingController))
+	{
+		FailMatch(EExtractionFailReason::AllPlayersDead);
+		return;
+	}
+
+	EvaluateExtractionState();
+}
+
 void ATPS_ShootGameMode::Logout(AController* Exiting)
 {
-	// 必须在 Super::Logout 之前读取 Pawn 并完成掉包，防止离场销毁导致大金和物资永久丢失。
+	// 兜底处理：正常断线已由 PawnLeavingGame 提前掉包（内部幂等）；若存在未走 PawnLeavingGame 的退场路径仍在此补底。
 	if (IsValid(Exiting) && !IsMatchEnded())
 	{
 		if (ATPS_ShootCharacter* ExitingChar = Cast<ATPS_ShootCharacter>(Exiting->GetPawn()))
@@ -91,9 +127,9 @@ void ATPS_ShootGameMode::HandleAetherCorePickedUp(AAetherCoreActor* CoreActor, A
 	ActiveAetherCore = CoreActor;
 	ExtractionGS->SetObjectiveCarrier(Picker);
 
-	StartOrResumeCountdown();
+	const bool bCountdownRunning = StartOrResumeCountdown();
 
-	if (ExtractionGS->GetMatchPhase() == EExtractionMatchPhase::Exploring)
+	if (bCountdownRunning && ExtractionGS->GetMatchPhase() == EExtractionMatchPhase::Exploring)
 	{
 		ExtractionGS->SetMatchPhase(EExtractionMatchPhase::CountdownActive);
 	}
@@ -116,6 +152,20 @@ void ATPS_ShootGameMode::HandleExtractionZoneOccupancyChanged(AExtractionZone* Z
 	EvaluateExtractionState();
 }
 
+void ATPS_ShootGameMode::HandleSquadLootValueChanged()
+{
+	if (!HasAuthority() || IsMatchEnded())
+	{
+		return;
+	}
+
+	// 仅在启用了非零价值门槛且尚未进入大金倒计时模式时，价值变动才可能解锁撤离条件。
+	if (MinRequiredExtractionValue > 0 && !bRequireAetherCoreToExtract && !bCountdownTriggered)
+	{
+		EvaluateExtractionState();
+	}
+}
+
 void ATPS_ShootGameMode::HandlePlayerDied(ATPS_ShootCharacter* DeadCharacter)
 {
 	if (!HasAuthority() || IsMatchEnded() || !IsValid(DeadCharacter))
@@ -124,6 +174,15 @@ void ATPS_ShootGameMode::HandlePlayerDied(ATPS_ShootCharacter* DeadCharacter)
 	}
 
 	HandleCharacterLootDrop(DeadCharacter);
+
+	// 玩家阵亡后立即触发敌人重索敌，避免敌人盯着尸体不转火视野内其他存活队友。
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AAEnemyAIController> It(World); It; ++It)
+		{
+			It->ReevaluateTarget(DeadCharacter);
+		}
+	}
 
 	if (AreAllPlayersDead())
 	{
@@ -162,8 +221,7 @@ bool ATPS_ShootGameMode::IsMatchEnded() const
 {
 	if (const ATPS_ShootGameState* ExtractionGS = GetExtractionGameState())
 	{
-		const EExtractionMatchPhase Phase = ExtractionGS->GetMatchPhase();
-		return Phase == EExtractionMatchPhase::Extracted || Phase == EExtractionMatchPhase::Failed;
+		return ExtractionGS->IsMatchEnded();
 	}
 	return false;
 }
@@ -230,10 +288,13 @@ void ATPS_ShootGameMode::EvaluateExtractionState()
 
 void ATPS_ShootGameMode::HandleCharacterLootDrop(ATPS_ShootCharacter* Character)
 {
-	if (!IsValid(Character))
+	if (!IsValid(Character) || LootDroppedCharacters.Contains(Character))
 	{
 		return;
 	}
+
+	// 标记幂等，防止 PawnLeavingGame、Logout、HandleDeath 重复触发掉包。
+	LootDroppedCharacters.Add(Character);
 
 	ATPS_ShootGameState* ExtractionGS = GetExtractionGameState();
 
@@ -255,16 +316,16 @@ void ATPS_ShootGameMode::HandleCharacterLootDrop(ATPS_ShootCharacter* Character)
 		}
 	}
 
-	// 2. 导出常规战利品并生成可舔的阵亡掉落包。
+	// 2. 事务安全掉包：先确认有可掉落物资且成功生成掉落容器，最后再清空玩家背包提交转移。
 	ULootInventoryComponent* Inventory = Character->FindComponentByClass<ULootInventoryComponent>();
-	if (!IsValid(Inventory))
+	if (!IsValid(Inventory) || !Inventory->HasDroppableItems(/*bExcludeAetherCore=*/ true))
 	{
 		return;
 	}
 
-	const TArray<FLootItemEntry> DroppedItems = Inventory->ExtractAllItemsForDrop(/*bExcludeAetherCore=*/ true);
-	if (DroppedItems.IsEmpty() || !DeathCrateClass)
+	if (!DeathCrateClass)
 	{
+		UE_LOG(LogTPS_Shoot, Warning, TEXT("ATPS_ShootGameMode::HandleCharacterLootDrop 跳过生成掉落包：未配置 DeathCrateClass，保留原背包物资。"));
 		return;
 	}
 
@@ -290,23 +351,30 @@ void ATPS_ShootGameMode::HandleCharacterLootDrop(ATPS_ShootCharacter* Character)
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-	if (ALootContainerActor* DeathCrate = World->SpawnActor<ALootContainerActor>(
-		DeathCrateClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams))
+	ALootContainerActor* DeathCrate = World->SpawnActor<ALootContainerActor>(
+		DeathCrateClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+	if (!IsValid(DeathCrate))
 	{
-		FText CrateName = NSLOCTEXT("Extraction", "DefaultDeathCrateName", "阵亡战利品包");
-		if (const APlayerState* PS = Character->GetPlayerState())
-		{
-			const FString PlayerName = PS->GetPlayerName();
-			if (!PlayerName.IsEmpty())
-			{
-				CrateName = FText::Format(
-					NSLOCTEXT("Extraction", "PlayerDeathCrateName", "{0} 的战利品包"),
-					FText::FromString(PlayerName));
-			}
-		}
-
-		DeathCrate->InitializeAsDeathCrate(DroppedItems, CrateName);
+		UE_LOG(LogTPS_Shoot, Error, TEXT("ATPS_ShootGameMode::HandleCharacterLootDrop 生成掉落包失败，保留原背包物资。"));
+		return;
 	}
+
+	// 容器生成成功后再提交清空与转移。
+	const TArray<FLootItemEntry> DroppedItems = Inventory->ExtractAllItemsForDrop(/*bExcludeAetherCore=*/ true);
+
+	FText CrateName = NSLOCTEXT("Extraction", "DefaultDeathCrateName", "阵亡战利品包");
+	if (const APlayerState* PS = Character->GetPlayerState())
+	{
+		const FString PlayerName = PS->GetPlayerName();
+		if (!PlayerName.IsEmpty())
+		{
+			CrateName = FText::Format(
+				NSLOCTEXT("Extraction", "PlayerDeathCrateName", "{0} 的战利品包"),
+				FText::FromString(PlayerName));
+		}
+	}
+
+	DeathCrate->InitializeAsDeathCrate(DroppedItems, CrateName);
 }
 
 bool ATPS_ShootGameMode::AreAllPlayersDead(const AController* ExcludedController) const
@@ -406,12 +474,18 @@ bool ATPS_ShootGameMode::HasAnyAlivePlayerInAnyZone() const
 	return false;
 }
 
-void ATPS_ShootGameMode::StartOrResumeCountdown()
+bool ATPS_ShootGameMode::StartOrResumeCountdown()
 {
 	ATPS_ShootGameState* ExtractionGS = GetExtractionGameState();
 	if (!ExtractionGS)
 	{
-		return;
+		return false;
+	}
+
+	// 配置为 0 时明确视为“无倒计时限制”，不进入倒计时阶段也不置 bCountdownTriggered。
+	if (ObjectiveCountdownDuration <= KINDA_SMALL_NUMBER)
+	{
+		return false;
 	}
 
 	float DurationToRun = 0.f;
@@ -420,7 +494,7 @@ void ATPS_ShootGameMode::StartOrResumeCountdown()
 		bCountdownTriggered = true;
 		DurationToRun = ObjectiveCountdownDuration;
 	}
-	else if (bPauseCountdownWhenDropped && PausedCountdownRemaining > 0.f)
+	else if (bPauseCountdownWhenDropped && PausedCountdownRemaining > KINDA_SMALL_NUMBER)
 	{
 		DurationToRun = PausedCountdownRemaining;
 		PausedCountdownRemaining = 0.f;
@@ -428,12 +502,7 @@ void ATPS_ShootGameMode::StartOrResumeCountdown()
 	else
 	{
 		// 倒计时已在推进中，无需重置。
-		return;
-	}
-
-	if (DurationToRun <= KINDA_SMALL_NUMBER)
-	{
-		return;
+		return true;
 	}
 
 	const float EndServerTime = static_cast<float>(ExtractionGS->GetServerWorldTimeSeconds()) + DurationToRun;
@@ -445,6 +514,8 @@ void ATPS_ShootGameMode::StartOrResumeCountdown()
 		&ATPS_ShootGameMode::HandleCountdownExpired,
 		DurationToRun,
 		false);
+
+	return true;
 }
 
 void ATPS_ShootGameMode::HandleCountdownExpired()
@@ -464,14 +535,10 @@ void ATPS_ShootGameMode::CompleteExtraction()
 		return;
 	}
 
-	ClearAllExtractionTimers();
-
-	if (ATPS_ShootGameState* ExtractionGS = GetExtractionGameState())
-	{
-		// 先写入带出总价值再切换阶段，确保客户端在 OnRep_MatchPhase 收到时总价值已同包同步完成。
-		ExtractionGS->SetSquadExtractedTotalValue(CalculateAliveSquadLootValue());
-		ExtractionGS->SetMatchPhase(EExtractionMatchPhase::Extracted);
-	}
+	FinalizeMatch(
+		EExtractionMatchPhase::Extracted,
+		EExtractionFailReason::None,
+		CalculateAliveSquadLootValue());
 }
 
 void ATPS_ShootGameMode::FailMatch(EExtractionFailReason Reason)
@@ -481,13 +548,52 @@ void ATPS_ShootGameMode::FailMatch(EExtractionFailReason Reason)
 		return;
 	}
 
+	FinalizeMatch(EExtractionMatchPhase::Failed, Reason, 0);
+}
+
+void ATPS_ShootGameMode::FinalizeMatch(EExtractionMatchPhase EndPhase, EExtractionFailReason Reason, int32 ExtractedValue)
+{
 	ClearAllExtractionTimers();
 
 	if (ATPS_ShootGameState* ExtractionGS = GetExtractionGameState())
 	{
-		ExtractionGS->ClearExtractionWindow();
-		ExtractionGS->SetSquadExtractedTotalValue(0);
-		ExtractionGS->SetMatchPhase(EExtractionMatchPhase::Failed, Reason);
+		if (EndPhase == EExtractionMatchPhase::Failed)
+		{
+			ExtractionGS->ClearExtractionWindow();
+		}
+		// 单结构体原子更新，客户端在 OnRep_MatchSummary 中同时获得完整一致的结算结果。
+		ExtractionGS->SetMatchSummary(EndPhase, Reason, ExtractedValue);
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// 权威终止所有玩家的战斗、换弹、切枪、交互与移动，不能仅依赖客户端 UI 屏蔽输入。
+	for (TActorIterator<ATPS_ShootCharacter> It(World); It; ++It)
+	{
+		if (IsValid(*It))
+		{
+			It->HandleMatchEnded();
+		}
+	}
+
+	// 权威终止所有敌人的当前攻击与 AI 行为树，防止结算界面背景里怪物继续挥砍或追击。
+	for (TActorIterator<AEnemyBase> It(World); It; ++It)
+	{
+		if (AEnemyBase* Enemy = *It)
+		{
+			if (UEnemyCombatComponent* EnemyCombat = Enemy->GetCombatComponent())
+			{
+				EnemyCombat->CancelAttack();
+			}
+			if (AAEnemyAIController* EnemyAIC = Cast<AAEnemyAIController>(Enemy->GetController()))
+			{
+				EnemyAIC->StopAI(TEXT("MatchEnded"));
+			}
+		}
 	}
 }
 

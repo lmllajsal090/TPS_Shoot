@@ -32,6 +32,7 @@
 #include "Engine/OverlapResult.h"
 #include "Extraction/InteractableInterface.h"
 #include "Extraction/LootInventoryComponent.h"
+#include "Extraction/TPS_ShootGameState.h"
 #include "TPS_ShootGameMode.h"
 #include "TimerManager.h"
 #include "Animation/AnimInstance.h"
@@ -301,7 +302,7 @@ void ATPS_ShootCharacter::Look(const FInputActionValue& Value)
 
 void ATPS_ShootCharacter::Fire(const FInputActionValue& Value)
 {
-	if (!IsLocallyControlled() || !IsValid(CombatComponent))
+	if (!IsLocallyControlled() || !IsValid(CombatComponent) || IsDead() || IsMatchEnded())
 	{
 		return;
 	}
@@ -423,6 +424,11 @@ void ATPS_ShootCharacter::Tick(float DeltaSeconds)
 
 void ATPS_ShootCharacter::ServerReload_Implementation()
 {
+	if (IsDead() || IsMatchEnded())
+	{
+		return;
+	}
+
 	if (IsValid(CombatComponent))
 	{
 		CombatComponent->Reload();
@@ -490,6 +496,8 @@ void ATPS_ShootCharacter::DoLook(float Yaw, float Pitch)
 void ATPS_ShootCharacter::Reload(const FInputActionValue& Value)
 {
 	if (!IsLocallyControlled() ||
+		IsDead() ||
+		IsMatchEnded() ||
 		!IsValid(CombatComponent) ||
 		!IsValid(EquippedWeapon))
 	{
@@ -626,7 +634,7 @@ void ATPS_ShootCharacter::ApplyRecoil(float PitchAmount, float YawRange) const
 
 void ATPS_ShootCharacter::EquipPrimary(const FInputActionValue& Value)
 {
-	if (!IsLocallyControlled() || !IsValid(CombatComponent))
+	if (!IsLocallyControlled() || IsDead() || IsMatchEnded() || !IsValid(CombatComponent))
 	{
 		return;
 	}
@@ -637,7 +645,7 @@ void ATPS_ShootCharacter::EquipPrimary(const FInputActionValue& Value)
 
 void ATPS_ShootCharacter::EquipSecondary(const FInputActionValue& Value)
 {
-	if (!IsLocallyControlled() || !IsValid(CombatComponent))
+	if (!IsLocallyControlled() || IsDead() || IsMatchEnded() || !IsValid(CombatComponent))
 	{
 		return;
 	}
@@ -648,7 +656,7 @@ void ATPS_ShootCharacter::EquipSecondary(const FInputActionValue& Value)
 
 void ATPS_ShootCharacter::ServerSwitchWeapon_Implementation(int32 SlotIndex)
 {
-	if (!IsValid(CombatComponent))
+	if (IsDead() || IsMatchEnded() || !IsValid(CombatComponent))
 	{
 		return;
 	}
@@ -721,7 +729,7 @@ void ATPS_ShootCharacter::EnsureInteractDetectTimerStarted()
 
 void ATPS_ShootCharacter::RefreshFocusedInteractable()
 {
-	if (!IsLocallyControlled() || IsDead())
+	if (!IsLocallyControlled() || IsDead() || IsMatchEnded())
 	{
 		FocusedInteractable.Reset();
 		CancelLocalInteraction();
@@ -793,7 +801,7 @@ void ATPS_ShootCharacter::RefreshFocusedInteractable()
 
 void ATPS_ShootCharacter::StartInteract()
 {
-	if (!IsLocallyControlled() || IsDead())
+	if (!IsLocallyControlled() || IsDead() || IsMatchEnded())
 	{
 		return;
 	}
@@ -862,8 +870,9 @@ void ATPS_ShootCharacter::CancelAllInteractions()
 
 void ATPS_ShootCharacter::ServerStartInteract_Implementation(AActor* TargetActor)
 {
-	if (IsDead() || !IsValid(TargetActor))
+	if (IsDead() || IsMatchEnded() || !IsValid(TargetActor))
 	{
+		ClientNotifyInteractEnded(TargetActor, false);
 		return;
 	}
 
@@ -876,13 +885,15 @@ void ATPS_ShootCharacter::ServerStartInteract_Implementation(AActor* TargetActor
 	IInteractableInterface* Interactable = Cast<IInteractableInterface>(TargetActor);
 	if (!Interactable || !Interactable->CanInteract(this))
 	{
+		ClientNotifyInteractEnded(TargetActor, false);
 		return;
 	}
 
 	const float Duration = Interactable->GetInteractDuration();
 	if (Duration <= KINDA_SMALL_NUMBER)
 	{
-		Interactable->ServerExecuteInteract(this);
+		const bool bSucceeded = Interactable->ServerExecuteInteract(this);
+		ClientNotifyInteractEnded(TargetActor, bSucceeded);
 		return;
 	}
 
@@ -900,10 +911,81 @@ void ATPS_ShootCharacter::ServerStartInteract_Implementation(AActor* TargetActor
 
 void ATPS_ShootCharacter::ServerCancelInteract_Implementation()
 {
+	AActor* CancelledTarget = ServerInteractingTarget.Get();
 	ServerInteractingTarget.Reset();
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(ServerInteractTimerHandle);
+	}
+
+	if (IsValid(CancelledTarget))
+	{
+		ClientNotifyInteractEnded(CancelledTarget, false);
+	}
+}
+
+void ATPS_ShootCharacter::ClientNotifyInteractEnded_Implementation(AActor* TargetActor, bool bSucceeded)
+{
+	if (!bSucceeded || LocalInteractingTarget.Get() == TargetActor)
+	{
+		CancelLocalInteraction();
+	}
+
+	OnInteractResult.Broadcast(TargetActor, bSucceeded);
+}
+
+void ATPS_ShootCharacter::HandleMatchEnded()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	StopActionsForMatchEnd();
+
+	if (IsValid(EquippedWeapon))
+	{
+		EquippedWeapon->CancelReload();
+	}
+
+	ClientHandleMatchEnded();
+}
+
+void ATPS_ShootCharacter::ClientHandleMatchEnded_Implementation()
+{
+	StopActionsForMatchEnd();
+}
+
+bool ATPS_ShootCharacter::IsMatchEnded() const
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (const ATPS_ShootGameState* GS = World->GetGameState<ATPS_ShootGameState>())
+		{
+			return GS->IsMatchEnded();
+		}
+	}
+	return false;
+}
+
+void ATPS_ShootCharacter::StopActionsForMatchEnd()
+{
+	CancelAllInteractions();
+	OnCrosshairReset.Broadcast();
+
+	if (IsValid(CombatComponent))
+	{
+		CombatComponent->StopFire();
+		CombatComponent->CancelWeaponSwitch();
+	}
+
+	bIsAiming = false;
+	ApplyAimingState();
+
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->StopMovementImmediately();
+		MoveComp->DisableMovement();
 	}
 }
 
@@ -912,17 +994,21 @@ void ATPS_ShootCharacter::HandleServerInteractComplete()
 	AActor* TargetActor = ServerInteractingTarget.Get();
 	ServerInteractingTarget.Reset();
 
-	if (!HasAuthority() || IsDead() || !IsValid(TargetActor))
+	if (!HasAuthority() || IsDead() || IsMatchEnded() || !IsValid(TargetActor))
 	{
+		ClientNotifyInteractEnded(TargetActor, false);
 		return;
 	}
 
 	// 读条结束时二次权威校验：防止读条期间跑出距离、死亡或被队友抢先开启。
+	bool bSucceeded = false;
 	if (IInteractableInterface* Interactable = Cast<IInteractableInterface>(TargetActor))
 	{
 		if (Interactable->CanInteract(this))
 		{
-			Interactable->ServerExecuteInteract(this);
+			bSucceeded = Interactable->ServerExecuteInteract(this);
 		}
 	}
+
+	ClientNotifyInteractEnded(TargetActor, bSucceeded);
 }
