@@ -1,6 +1,6 @@
 # Spec + TDD 01：轻量级「搜-打-撤」核心玩法闭环（战利品搜刮 + 以太之心 + 撤离结算）
 
-> **状态**：`[C++ Implemented & Compiled — 待 M2.4 编辑器资产/HUD 装配与双人 PIE 验收]`
+> **状态**：C++ 与基础 HUD 已接入，`Lvl_SciFiExtraction_Expanded` 基础流程通过单人 PIE。M2.4 继续补齐剩余 UI 与双人 PIE 验收。
 > **所属阶段**：Phase 2 / M2.1 ~ M2.4
 
 ---

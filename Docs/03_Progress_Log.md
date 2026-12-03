@@ -1,7 +1,18 @@
 # TPS_Shoot 开发进度与架构决策日志（Progress & ADR Log）
 
-> **跨 AI 交接棒**：每次在 Antigravity 或 GPT/Codex 中开启新对话，请先读取本文件底部的「当前状态与下一步」。
-> **强约束**：每次新增功能、修改架构或完成网络优化，必须同步更新本日志与对应的 `Docs/Specs/*.md`、`Docs/01_Architecture.md`、`Docs/02_Roadmap.md`。
+> 每次开启新的 Agent 会话，先读下方的「当前状态与下一步」。文档更新范围见 [AGENTS.md](../AGENTS.md) 第 4 节。
+
+## 当前状态与下一步
+
+**交接更新于 2026-12-03。当前阶段为 Phase 2 / M2.4。**
+
+- **已完成**　M2.1–M2.3 搜撤 C++ 核心闭环已实现。主 HUD 已装配 `WBP_InteractionPrompt` 和 `WBP_ExtractionStatus`，覆盖交互提示、搜箱读条、入包反馈、全局倒计时、撤离读条和结算状态。
+- **已验证**　DebugGame Editor 构建和三个 Widget Blueprint 的重新加载与编译通过。在 `Lvl_SciFiExtraction_Expanded` 的单人 PIE 中验证了搜箱取消与成功入包、拾取核心触发倒计时、进出撤离区、撤离成功和超时失败。
+- **待办与待验收**　优先跑双人 Listen Server PIE，分别检查主机和远端客户端的交互与 HUD 同步，以及持宝者阵亡或断线后的掉落、重拾和撤离。核对掉包资产配置并补测全队阵亡和不同窗口尺寸。后续补齐携带价值清单和重开按钮。当前计划见 [路线图](02_Roadmap.md)，联机检查的调用链见 [搜撤调度指南](04_Extraction_Dispatch_Guide.md)。
+
+---
+
+## 变更日志（Changelog）
 
 ### 2026-12-03 · 搜撤 HUD 拆分为独立组件
 
@@ -21,20 +32,6 @@
 - 搜箱进度由交互组件提供，入包提示使用现有结果委托；撤离与全局时限仅从 GameState 读取，不增加同步流量。
 - DebugGame Editor 编译通过。单人 PIE（Lvl_SciFiExtraction_Expanded）实测 E 键提示、搜箱进度/松键取消/入包、拾取核心后的全局倒计时、进出撤离区、撤离成功与超时失败。
 - V1 表现不包含逐件拾取、任务追踪和重开界面；双人联机与不同窗口尺寸仍需验收。
-
----
-
-## 当前状态与下一步（Next Session Entry Point）
-
-- **当前阶段**：**Phase 2 轻量级「搜-打-撤」全部 C++ 核心闭环（M2.1 ~ M2.3）已实现并编译通过**，并沉淀了全系统类职责与调用链文档 [04_Extraction_Dispatch_Guide.md](04_Extraction_Dispatch_Guide.md)
-- **下一步建议**：
-  1. 在 UE 编辑器完成 **M2.4 资产装配**：创建 `DA_Loot_*`（含 `DA_Loot_AetherCore`）、`BP_LootCrate`、`BP_DeathCrate`、`BP_AetherCore`、`BP_ExtractionZone` 与 `IA_Interact`（绑定 `E` 键），配置 `BP_ThirdPersonGameMode` 并摆入 `/Game/ThirdPerson/Maps/Lvl_SciFiExtraction`。
-  2. 为 `WBP_MainHUD` 接入极简搜打撤 HUD（交互提示/读条、携带总价值、阶段/倒计时/撤离进度条、胜负结算弹窗 + 重开按钮）。
-  3. 跑通单人 & 2-Player Listen Server PIE 全流程并结合 Rider 断点走一遍 5 条核心调用链，随后转入 **Phase 3 联机网络优化专项**。
-
----
-
-## 变更日志（Changelog）
 
 ### 2026-12-03 — C++ 源码目录升级为标准 UE `Public/` 与 `Private/` 镜像分层
 - **完成内容**：

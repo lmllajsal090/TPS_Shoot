@@ -6,6 +6,13 @@
 #include "TimerManager.h"
 #include "TPS_ShootCharacter.h"
 
+// 汇总当前对局状态供蓝图 HUD 使用：
+// bAvailable=GameState 是否有效；PhaseIndex=对局阶段；
+// GlobalRemainingSeconds=全局倒计时；ExtractionRemainingSeconds=撤离窗口剩余时间；
+// ExtractionProgress=撤离进度(0~1)；ExtractedValue=小队已撤离总价值；
+// FailReasonIndex=失败原因枚举；bHasCarrier=场上是否有目标携带者；
+// bIsCarrier=本地玩家是否为携带者
+
 void UExtractionStatusWidget::SetObservedCharacter(ATPS_ShootCharacter* Character)
 {
 	ObservedCharacter = Character;

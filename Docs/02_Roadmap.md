@@ -14,7 +14,7 @@
 
 ---
 
-### Phase 2：轻量级「搜-打-撤」核心玩法闭环（C++ 已完成，待蓝图资产/HUD 装配与 PIE 验收）
+### Phase 2：轻量级「搜-打-撤」核心玩法闭环（C++ 与基础 HUD 已接入，双人 PIE 待验收）
 > 详细设计见：[Docs/Specs/01_Extraction_Loop.md](Specs/01_Extraction_Loop.md) ｜ 类职责与调用链速查：[Docs/04_Extraction_Dispatch_Guide.md](04_Extraction_Dispatch_Guide.md)
 
 - [x] **M2.1 数据模型、统一交互接口与轻量背包（C++）**
@@ -28,9 +28,9 @@
   - `ATPS_ShootGameState`（继承 `AGameStateBase`，截止时间戳零高频发包 + 本地插值剩余秒数/进度）
   - `ATPS_ShootGameMode`（`EvaluateExtractionState()` 统一裁决、双模式撤离配置、`Logout`/阵亡掉包防死局、`ServerTravel` 重开）
   - `ATPS_ShootCharacter`（本地 0.1s 球形探测 + 按住 `E` 服务端权威读条 RPC + 死亡上报）
-- [ ] **M2.4 编辑器资产装配、极简搜打撤 HUD 与双人 PIE 闭环验收**
-  - 创建 `DA_Loot_*`、`BP_LootCrate`、`BP_DeathCrate`、`BP_AetherCore`、`BP_ExtractionZone`、`IA_Interact`（`E` 键）并摆入 `Lvl_SciFiExtraction`
-  - 主 HUD 通过独立的 `WBP_InteractionPrompt` 和 `WBP_ExtractionStatus` 装配搜箱交互与撤离显示。携带价值清单、重开按钮与 2-Player Listen Server 联调仍待完成。
+- [-] **M2.4 编辑器资产装配、极简搜打撤 HUD 与双人 PIE 闭环验收**
+  - `Lvl_SciFiExtraction_Expanded` 的基础资产与独立 HUD 子组件已接入。单人 PIE 已验证搜箱、核心倒计时、进出撤离区、成功与超时失败。
+  - 待核对掉包资产配置、补齐携带价值清单与重开按钮，并完成双人 Listen Server 验收。详细交接见 [进度日志](03_Progress_Log.md#当前状态与下一步)。
 
 ---
 

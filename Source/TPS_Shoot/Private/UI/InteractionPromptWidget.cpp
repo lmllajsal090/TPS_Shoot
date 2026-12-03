@@ -63,6 +63,10 @@ void UInteractionPromptWidget::HandleInteractResult(AActor* TargetActor, bool bS
 	}
 }
 
+// 汇总交互提示数据供蓝图 HUD 使用：
+// Prompt=提示文本；InputKey=交互按键显示名；bHold=是否长按；
+// bInteracting=是否正在交互；Progress=交互进度(0~1)；
+// RemainingSeconds=剩余交互时间；SecondsSinceLootSuccess=距上次搜刮成功秒数(-1=无)
 void UInteractionPromptWidget::ReadInteractionData(FText& Prompt, FText& InputKey, bool& bHold, bool& bInteracting,
 	float& Progress, float& RemainingSeconds, float& SecondsSinceLootSuccess) const
 {
