@@ -3,6 +3,25 @@
 > **跨 AI 交接棒**：每次在 Antigravity 或 GPT/Codex 中开启新对话，请先读取本文件底部的「当前状态与下一步」。
 > **强约束**：每次新增功能、修改架构或完成网络优化，必须同步更新本日志与对应的 `Docs/Specs/*.md`、`Docs/01_Architecture.md`、`Docs/02_Roadmap.md`。
 
+### 2026-12-03 · 搜撤 HUD 拆分为独立组件
+
+- `WBP_ExtractionStatus` 与 `WBP_InteractionPrompt` 分别继承独立的原生 Widget 类。子组件负责数据、刷新和表现，主 HUD 装配并注入当前角色。
+- 项目默认遵循先编写原生 UI 类、再制作派生 Widget Blueprint、最后装配进主 HUD 的顺序。
+- DebugGame Editor 构建及三个 Widget Blueprint 重新加载编译通过。单人 PIE 验证搜箱取消与入包、进出撤离区、撤离成功与超时失败。
+
+### 2026-12-02 · 搜箱交互与撤离倒计时迁入 UMG
+
+- `WBP_MainHUD` 的 Designer 负责撤离面板、搜箱提示和进度条布局。蓝图刷新数值、切显示状态并定时移除反馈。
+- 原生 HUD 提供对局、交互和输入映射的只读接口。原生 Slate 绘制已移除。
+- Development Editor 和 Widget Blueprint 编译通过。单人 PIE 已验证搜箱取消与入包、进出撤离区、成功结算与全局超时。双人联机与其他窗口尺寸待验收。
+
+### 2026-12-02 · 搜箱交互与撤离倒计时 HUD V1（迁移前）
+
+- 复用 MainHUD 既有生命周期；新增本地显示快照与冷青色数字面板，不改蓝图资产或搜撤业务。
+- 搜箱进度由交互组件提供，入包提示使用现有结果委托；撤离与全局时限仅从 GameState 读取，不增加同步流量。
+- DebugGame Editor 编译通过。单人 PIE（Lvl_SciFiExtraction_Expanded）实测 E 键提示、搜箱进度/松键取消/入包、拾取核心后的全局倒计时、进出撤离区、撤离成功与超时失败。
+- V1 表现不包含逐件拾取、任务追踪和重开界面；双人联机与不同窗口尺寸仍需验收。
+
 ---
 
 ## 当前状态与下一步（Next Session Entry Point）

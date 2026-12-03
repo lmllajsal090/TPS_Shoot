@@ -114,6 +114,34 @@ float UInteractionComponent::GetInteractProgress() const
 	return 0.f;
 }
 
+FText UInteractionComponent::GetHUDInteractPrompt(bool& bOutHold) const
+{
+	bOutHold = false;
+	const ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
+	if (!IsValid(OwnerChar) || !CanOwnerInteractNow())
+	{
+		return FText::GetEmpty();
+	}
+
+	const AActor* Target = bIsLocallyInteracting ? LocalInteractingTarget.Get() : FocusedInteractable.Get();
+	const IInteractableInterface* Interactable = IsValid(Target) ? Cast<IInteractableInterface>(Target) : nullptr;
+	if (!Interactable && !bIsLocallyInteracting)
+	{
+		return FText::GetEmpty();
+	}
+
+	bOutHold = bIsLocallyInteracting || Interactable->GetInteractDuration() > KINDA_SMALL_NUMBER;
+	const FText Prompt = Interactable ? Interactable->GetInteractPrompt(OwnerChar) : FText::GetEmpty();
+	return Prompt.IsEmpty() && bIsLocallyInteracting
+		? NSLOCTEXT("TPSExtractionHUD", "GenericInteract", "交互中")
+		: Prompt;
+}
+
+float UInteractionComponent::GetHUDInteractSecondsRemaining() const
+{
+	return bIsLocallyInteracting ? LocalInteractDuration * (1.f - GetInteractProgress()) : 0.f;
+}
+
 void UInteractionComponent::StartDetectTimer()
 {
 	if (!IsOwnerLocallyControlled())

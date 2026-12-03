@@ -75,6 +75,8 @@ AEnemyAIController (Sight 感知 / NotifyDamagedBy 受击索敌 + 仇恨防抖)
 - **`TPSTarget/`**：`TPSTarget.h/.cpp`（靶标 Actor）
 - **`TPSWeapon/`**：`WeaponBase.h/.cpp`
 - **`UI/`**：`TPSHUD.h/.cpp`、`TPSMainHUD.h/.cpp`、`AmmoWidget.h/.cpp`、`CrosshairWidget.h/.cpp`、`StateBarWidget.h/.cpp`
+  - **搜撤表现**：`WBP_MainHUD` 装配独立的 `WBP_ExtractionStatus` 和 `WBP_InteractionPrompt`，`UTPSMainHUD` 在切换 Pawn 时把角色传给两个子组件。
+  - **`UExtractionStatusWidget`** 读取对局阶段、计时与结算数据。`UInteractionPromptWidget` 读取交互进度和输入映射并维护当前角色的交互结果委托。两个 C++ 类各自管理显示数据的刷新生命周期，子蓝图负责样式、格式化和可见状态。
 
 ---
 

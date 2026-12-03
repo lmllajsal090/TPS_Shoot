@@ -30,7 +30,7 @@
   - `ATPS_ShootCharacter`（本地 0.1s 球形探测 + 按住 `E` 服务端权威读条 RPC + 死亡上报）
 - [ ] **M2.4 编辑器资产装配、极简搜打撤 HUD 与双人 PIE 闭环验收**
   - 创建 `DA_Loot_*`、`BP_LootCrate`、`BP_DeathCrate`、`BP_AetherCore`、`BP_ExtractionZone`、`IA_Interact`（`E` 键）并摆入 `Lvl_SciFiExtraction`
-  - 极简 HUD 接入（交互提示/读条、携带总价值、全局倒计时/撤离进度条、胜负结算总价值 + 重开按钮）与 2-Player Listen Server 联调验收
+  - 主 HUD 通过独立的 `WBP_InteractionPrompt` 和 `WBP_ExtractionStatus` 装配搜箱交互与撤离显示。携带价值清单、重开按钮与 2-Player Listen Server 联调仍待完成。
 
 ---
 

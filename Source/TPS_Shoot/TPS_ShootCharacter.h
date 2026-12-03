@@ -65,6 +65,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
 	UInteractionComponent* GetInteractionComponent() const { return InteractionComponent; }
+	const UInputAction* GetInteractInputAction() const { return InteractAction.Get(); }
 
 	UFUNCTION(BlueprintPure, Category = "Camera|Aim")
 	UAimComponent* GetAimComponent() const { return AimComponent; }

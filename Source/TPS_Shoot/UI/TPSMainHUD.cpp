@@ -11,6 +11,8 @@
 #include "Health/HealthComponent.h"
 #include "UI/AmmoWidget.h"
 #include "UI/CrosshairWidget.h"
+#include "UI/ExtractionStatusWidget.h"
+#include "UI/InteractionPromptWidget.h"
 
 void UTPSMainHUD::SetObservedCharacter(ATPS_ShootCharacter* Character)
 {
@@ -41,6 +43,15 @@ void UTPSMainHUD::SetObservedCharacter(ATPS_ShootCharacter* Character)
 	if (IsValid(Crosshair))
 	{
 		Crosshair->SetObservedCharacter(Character);
+	}
+
+	if (IsValid(ExtractionStatusWidget))
+	{
+		ExtractionStatusWidget->SetObservedCharacter(Character);
+	}
+	if (IsValid(InteractionPromptWidget))
+	{
+		InteractionPromptWidget->SetObservedCharacter(Character);
 	}
 	
 	if (ObservedHealthComponent.IsValid())

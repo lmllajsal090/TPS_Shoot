@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 /**
- * 职责：主 HUD 容器，组织弹药、准星和属性条 Widget，并将当前玩家的武器与生命值等数据源连接到对应子 Widget。
+ * 职责：主 HUD 容器，装配独立 UI 子 Widget，并在角色切换时连接它们的数据源。
  * 职责边界：负责初始化、观察和解除绑定，不修改武器或生命值状态，也不承担网络复制。
  */
 
@@ -17,6 +17,8 @@ class ATPS_ShootCharacter;
 class AWeaponBase;
 class UCrosshairWidget;
 class UAmmoWidget;
+class UExtractionStatusWidget;
+class UInteractionPromptWidget;
 
 UCLASS()
 class TPS_SHOOT_API UTPSMainHUD : public UUserWidget
@@ -33,11 +35,18 @@ public:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UStateBarWidget> StateBarWidget;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UExtractionStatusWidget> ExtractionStatusWidget;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UInteractionPromptWidget> InteractionPromptWidget;
+
 	UFUNCTION()
 	void SetObservedCharacter(ATPS_ShootCharacter* Character);
 	
 	UFUNCTION()
 	void HandleHealthChanged(float Current, float Max);
+
 protected:
 	virtual void NativeDestruct() override;
 

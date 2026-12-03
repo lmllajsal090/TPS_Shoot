@@ -62,6 +62,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Extraction|Interact")
 	float GetInteractProgress() const;
 
+	// HUD 读取交互中的锁定目标，避免搜箱时提示跳到另一个更近的箱子。
+	FText GetHUDInteractPrompt(bool& bOutHold) const;
+	float GetHUDInteractSecondsRemaining() const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
