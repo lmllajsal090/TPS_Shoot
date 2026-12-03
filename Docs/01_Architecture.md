@@ -63,7 +63,9 @@ AEnemyAIController (Sight 感知 / NotifyDamagedBy 受击索敌 + 仇恨防抖)
 
 ---
 
-## 4. C++ 源码目录索引（`Source/TPS_Shoot/`）
+## 4. C++ 源码目录索引（`Source/TPS_Shoot/Public/` & `Private/` 镜像分层）
+
+> 所有 `.h` 统一位于 `Source/TPS_Shoot/Public/`，所有 `.cpp` 位于镜像结构的 `Source/TPS_Shoot/Private/`，由 UBT 自动托管包含路径。
 
 - **根级**：`TPS_Shoot.h/.cpp`、`TPS_ShootCharacter.h/.cpp`、`TPS_ShootGameMode.h/.cpp`、`TPS_ShootPlayerController.h/.cpp`、`EnemyBase.h/.cpp`
 - **`AI/`**：`EnemyAIController.h/.cpp`、`BTTask_EnemyAttack.h/.cpp`
@@ -74,7 +76,7 @@ AEnemyAIController (Sight 感知 / NotifyDamagedBy 受击索敌 + 仇恨防抖)
 - **`Projectile/`**：`ProjectileBase.h/.cpp`
 - **`TPSTarget/`**：`TPSTarget.h/.cpp`（靶标 Actor）
 - **`TPSWeapon/`**：`WeaponBase.h/.cpp`
-- **`UI/`**：`TPSHUD.h/.cpp`、`TPSMainHUD.h/.cpp`、`AmmoWidget.h/.cpp`、`CrosshairWidget.h/.cpp`、`StateBarWidget.h/.cpp`
+- **`UI/`**：`TPSHUD.h/.cpp`、`TPSMainHUD.h/.cpp`、`AmmoWidget.h/.cpp`、`CrosshairWidget.h/.cpp`、`StateBarWidget.h/.cpp`、`ExtractionStatusWidget.h/.cpp`、`InteractionPromptWidget.h/.cpp`
   - **搜撤表现**：`WBP_MainHUD` 装配独立的 `WBP_ExtractionStatus` 和 `WBP_InteractionPrompt`，`UTPSMainHUD` 在切换 Pawn 时把角色传给两个子组件。
   - **`UExtractionStatusWidget`** 读取对局阶段、计时与结算数据。`UInteractionPromptWidget` 读取交互进度和输入映射并维护当前角色的交互结果委托。两个 C++ 类各自管理显示数据的刷新生命周期，子蓝图负责样式、格式化和可见状态。
 

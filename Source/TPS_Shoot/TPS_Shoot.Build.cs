@@ -23,7 +23,7 @@ public class TPS_Shoot : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "OpenSubdiv" });
 
-		PublicIncludePaths.Add("TPS_Shoot");
+		// Public/ 与 Private/ 目录由 UBT 自动加入模块包含路径，无需手动添加模块根目录。
 
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });

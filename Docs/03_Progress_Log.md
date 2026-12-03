@@ -36,6 +36,11 @@
 
 ## 变更日志（Changelog）
 
+### 2026-12-03 — C++ 源码目录升级为标准 UE `Public/` 与 `Private/` 镜像分层
+- **完成内容**：
+  1. 通过 `git mv` 将 `Source/TPS_Shoot/` 下全部 63 个 `.h` / `.cpp` 文件按子目录镜像迁移至 `Source/TPS_Shoot/Public/`（全部头文件）与 `Source/TPS_Shoot/Private/`（全部实现文件），保留完整 Git 重命名历史且零蓝图影响。
+  2. 修正 `Private/UI/AmmoWidget.cpp` 相对引用为 `#include "UI/AmmoWidget.h"`，清理 `TPS_Shoot.Build.cs` 中旧的 `PublicIncludePaths.Add("TPS_Shoot")`，改由 UBT 自动托管 `Public/` 与 `Private/` 包含路径。
+
 ### 2026-12-01 — 跨 AI 源码审计问题全量修复（4 项 P1 + 5 项 P2）与文件头职责注释统一
 - **完成内容**：
   1. **P1 #1 断线掉包生命周期提前 + 幂等保护**：覆写 `ATPS_ShootPlayerController::PawnLeavingGame()` 在 `Super` 销毁 Pawn 前先通知 `ATPS_ShootGameMode::HandlePlayerLeaving`，并在 `GameMode` 引入 `LootDroppedCharacters` 幂等集合，彻底避免 UE 5.8 `Destroyed -> PawnLeavingGame -> Logout` 时序下取不到 Pawn 导致掉包丢失。
