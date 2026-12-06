@@ -83,8 +83,13 @@ bool AAetherCoreActor::TryPickUp(ATPS_ShootCharacter* Picker)
 		return false;
 	}
 
+	// 先尝试塞进玩家 2D 网格背包；若网格空间不足则自动触发 OnInventoryFull 提示并拒绝拾取，绝不隐藏水晶或误拉警报。
+	if (!Inventory->AddLootItem(AetherCoreItemData, 1))
+	{
+		return false;
+	}
+
 	Carrier = Picker;
-	Inventory->AddLootItem(AetherCoreItemData, 1);
 
 	ApplyCarrierVisualState();
 	ForceNetUpdate();

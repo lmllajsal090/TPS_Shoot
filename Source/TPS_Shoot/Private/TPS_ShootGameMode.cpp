@@ -11,6 +11,7 @@
 #include "Extraction/ExtractionZone.h"
 #include "Extraction/LootContainerActor.h"
 #include "Extraction/LootInventoryComponent.h"
+#include "Extraction/LootItemDataAsset.h"
 #include "Extraction/TPS_ShootGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -329,30 +330,7 @@ void ATPS_ShootGameMode::HandleCharacterLootDrop(ATPS_ShootCharacter* Character)
 		return;
 	}
 
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-
-	FVector SpawnLocation = Character->GetActorLocation();
-	const FVector TraceStart = SpawnLocation + FVector(0.f, 0.f, 50.f);
-	const FVector TraceEnd = SpawnLocation - FVector(0.f, 0.f, 500.f);
-
-	FCollisionQueryParams QueryParams;
-	QueryParams.AddIgnoredActor(Character);
-
-	FHitResult HitResult;
-	if (World->LineTraceSingleByChannel(HitResult, TraceStart, TraceEnd, ECC_Visibility, QueryParams))
-	{
-		SpawnLocation = HitResult.ImpactPoint + FVector(0.f, 0.f, DeathCrateGroundOffset);
-	}
-
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-
-	ALootContainerActor* DeathCrate = World->SpawnActor<ALootContainerActor>(
-		DeathCrateClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+	ALootContainerActor* DeathCrate = SpawnLootCrateAtLocation(Character, Character->GetActorLocation());
 	if (!IsValid(DeathCrate))
 	{
 		UE_LOG(LogTPS_Shoot, Error, TEXT("ATPS_ShootGameMode::HandleCharacterLootDrop 生成掉落包失败，保留原背包物资。"));
@@ -375,6 +353,104 @@ void ATPS_ShootGameMode::HandleCharacterLootDrop(ATPS_ShootCharacter* Character)
 	}
 
 	DeathCrate->InitializeAsDeathCrate(DroppedItems, CrateName);
+}
+
+ALootContainerActor* ATPS_ShootGameMode::SpawnLootCrateAtLocation(
+	const ATPS_ShootCharacter* Character,
+	const FVector& OriginLocation) const
+{
+	UWorld* World = GetWorld();
+	if (!World || !DeathCrateClass)
+	{
+		return nullptr;
+	}
+
+	FVector SpawnLocation = OriginLocation;
+	const FVector TraceStart = OriginLocation + FVector(0.f, 0.f, 50.f);
+	const FVector TraceEnd = OriginLocation - FVector(0.f, 0.f, 500.f);
+
+	FCollisionQueryParams QueryParams;
+	if (IsValid(Character))
+	{
+		QueryParams.AddIgnoredActor(Character);
+	}
+
+	FHitResult HitResult;
+	if (World->LineTraceSingleByChannel(HitResult, TraceStart, TraceEnd, ECC_Visibility, QueryParams))
+	{
+		SpawnLocation = HitResult.ImpactPoint + FVector(0.f, 0.f, DeathCrateGroundOffset);
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+	return World->SpawnActor<ALootContainerActor>(
+		DeathCrateClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+}
+
+bool ATPS_ShootGameMode::HandlePlayerDroppedSingleItem(ATPS_ShootCharacter* Character, const FLootItemEntry& DroppedEntry)
+{
+	if (!HasAuthority() || IsMatchEnded() || !IsValid(Character) || Character->IsDead() ||
+		!IsValid(DroppedEntry.ItemData) || DroppedEntry.Quantity <= 0)
+	{
+		return false;
+	}
+
+	if (!DeathCrateClass)
+	{
+		UE_LOG(LogTPS_Shoot, Warning, TEXT("ATPS_ShootGameMode::HandlePlayerDroppedSingleItem 失败：未配置 DeathCrateClass。"));
+		return false;
+	}
+
+	// 主动丢弃时略微落在角色前方 90cm 处，避免与角色胶囊体重叠。
+	const FVector DropOrigin = Character->GetActorLocation() + Character->GetActorForwardVector() * 90.f;
+	ALootContainerActor* DropCrate = SpawnLootCrateAtLocation(Character, DropOrigin);
+	if (!IsValid(DropCrate))
+	{
+		return false;
+	}
+
+	FLootItemEntry CleanEntry;
+	CleanEntry.ItemData = DroppedEntry.ItemData;
+	CleanEntry.Quantity = DroppedEntry.Quantity;
+
+	const FText ItemTitle = DroppedEntry.ItemData->DisplayName.IsEmpty()
+		? NSLOCTEXT("Extraction", "DefaultDroppedItemName", "丢弃物资")
+		: DroppedEntry.ItemData->DisplayName;
+
+	DropCrate->InitializeAsDeathCrate({ CleanEntry }, ItemTitle);
+	return true;
+}
+
+bool ATPS_ShootGameMode::HandlePlayerDroppedAetherCore(ATPS_ShootCharacter* Character)
+{
+	if (!HasAuthority() || IsMatchEnded() || !IsValid(Character) || Character->IsDead())
+	{
+		return false;
+	}
+
+	if (!ActiveAetherCore.IsValid() || ActiveAetherCore->GetCarrier() != Character)
+	{
+		return false;
+	}
+
+	const FVector DropOrigin = Character->GetActorLocation() + Character->GetActorForwardVector() * 90.f;
+	ActiveAetherCore->DropAtLocation(DropOrigin);
+
+	if (ATPS_ShootGameState* ExtractionGS = GetExtractionGameState())
+	{
+		ExtractionGS->SetObjectiveCarrier(nullptr);
+
+		if (bPauseCountdownWhenDropped && GetWorldTimerManager().IsTimerActive(CountdownTimerHandle))
+		{
+			PausedCountdownRemaining = ExtractionGS->GetRemainingCountdownSeconds();
+			GetWorldTimerManager().ClearTimer(CountdownTimerHandle);
+			ExtractionGS->SetCountdownEndServerTime(0.f);
+		}
+	}
+
+	EvaluateExtractionState();
+	return true;
 }
 
 bool ATPS_ShootGameMode::AreAllPlayersDead(const AController* ExcludedController) const

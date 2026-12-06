@@ -36,4 +36,16 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Loot")
 	TObjectPtr<UTexture2D> Icon = nullptr;
+
+	/** 2D 网格背包中默认占用的列数（宽），如 CPU=1、显卡=2、以太之心=2 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Loot|Grid", meta = (ClampMin = "1", ClampMax = "6"))
+	int32 GridWidth = 1;
+
+	/** 2D 网格背包中默认占用的行数（高），如 CPU=1、显卡=1、以太之心=2 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Loot|Grid", meta = (ClampMin = "1", ClampMax = "6"))
+	int32 GridHeight = 1;
+
+	/** 单组网格实例的最大堆叠数量（默认 1 表示每件独立占格，如零件/芯片可按需调大） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Loot|Grid", meta = (ClampMin = "1"))
+	int32 MaxStackSize = 1;
 };

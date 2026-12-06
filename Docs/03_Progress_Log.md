@@ -14,6 +14,12 @@
 
 ## 变更日志（Changelog）
 
+### 2026-12-04 · 2D 空间网格背包 C++ 核心落地（方案 2）
+
+- `ULootItemDataAsset` 新增 `GridWidth` / `GridHeight` / `MaxStackSize`，`FLootItemEntry` 新增 `InstanceId` / `GridX` / `GridY` / `bRotated`（仅随 `COND_OwnerOnly` 清单复制，不破坏现有箱子配置）。
+- `ULootInventoryComponent` 实现默认 `6×4` 空间网格背包：本地非复制 `GridCells` 缓存（客户端 `OnRep_LootItems` 重建）、First-Fit + 长方形自动 90° 旋转装填、临时副本 `CanFitItem` 预检、部分拾取（`AddLootItemsWithRemainder`）与 `OnInventoryFull` 满格提醒、一键 FFD 降序整理（`ServerSortAndRepack`，失败回滚）以及事务安全丢弃（`ServerDropItemByInstanceId`，含主动丢弃以太之心）。
+- `ALootContainerActor` 支持部分拾取（装不下的物资留在箱内），`AAetherCoreActor::TryPickUp` 先校验并入格成功再提交 `Carrier`，`ATPS_ShootGameMode` 抽离 `SpawnLootCrateAtLocation` 并补齐单件丢弃与大金主动丢弃入口。
+
 ### 2026-12-03 · 搜撤 HUD 拆分为独立组件
 
 - `WBP_ExtractionStatus` 与 `WBP_InteractionPrompt` 分别继承独立的原生 Widget 类。子组件负责数据、刷新和表现，主 HUD 装配并注入当前角色。

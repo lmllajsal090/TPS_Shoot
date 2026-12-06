@@ -47,6 +47,22 @@ struct FLootItemEntry
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot", meta = (ClampMin = "1"))
 	int32 Quantity = 1;
+
+	/** 背包内唯一实例编号（仅入包后由服务端分配；地图箱配置时保持 0 即可） */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Loot|Grid")
+	int32 InstanceId = 0;
+
+	/** 在 2D 网格背包中的左上角列坐标（0 ~ GridColumns-1） */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Loot|Grid")
+	int32 GridX = 0;
+
+	/** 在 2D 网格背包中的左上角行坐标（0 ~ GridRows-1） */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Loot|Grid")
+	int32 GridY = 0;
+
+	/** 是否自动旋转了 90°（true 时实际占用宽高互换） */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Loot|Grid")
+	bool bRotated = false;
 };
 
 /**

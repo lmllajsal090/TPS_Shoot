@@ -101,12 +101,22 @@ bool ALootContainerActor::ServerExecuteInteract(ATPS_ShootCharacter* Interactor)
 		return false;
 	}
 
-	Inventory->AddLootItems(LootContents);
-	LootContents.Reset();
-	bIsLooted = true;
+	// 支持 2D 网格部分拾取：装得下的入包，装不下的留在箱内，等玩家丢弃腾格后可再次拾取。
+	TArray<FLootItemEntry> RemainingItems;
+	const int32 TotalAdded = Inventory->AddLootItemsWithRemainder(LootContents, RemainingItems);
+	if (TotalAdded <= 0)
+	{
+		return false;
+	}
 
-	OnLootedStateChanged(true);
-	ForceNetUpdate();
+	LootContents = MoveTemp(RemainingItems);
+	if (LootContents.IsEmpty())
+	{
+		bIsLooted = true;
+		OnLootedStateChanged(true);
+		ForceNetUpdate();
+	}
+
 	return true;
 }
 

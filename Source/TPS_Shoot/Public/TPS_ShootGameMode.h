@@ -47,6 +47,12 @@ public:
 	/** 玩家断线离场销毁 Pawn 前由 ATPS_ShootPlayerController::PawnLeavingGame（服务端）提前调用 */
 	void HandlePlayerLeaving(AController* LeavingController, ATPS_ShootCharacter* LeavingCharacter);
 
+	/** 玩家在背包 UI 主动丢弃单件常规战利品时调用；返回 true 表示掉落容器已安全生成 */
+	bool HandlePlayerDroppedSingleItem(ATPS_ShootCharacter* Character, const FLootItemEntry& DroppedEntry);
+
+	/** 玩家在背包 UI 主动丢弃以太之心时调用（大金贴地掉落并重评撤离状态） */
+	bool HandlePlayerDroppedAetherCore(ATPS_ShootCharacter* Character);
+
 	/** 结算界面的重开入口（仅服务端 ServerTravel 重开当前关卡） */
 	UFUNCTION(BlueprintCallable, Category = "Extraction")
 	void RestartExtractionMatch();
@@ -93,6 +99,9 @@ private:
 
 	/** 阵亡或断线共用的幂等掉包逻辑：贴地掉落以太之心 + 事务安全生成常规战利品掉落包 */
 	void HandleCharacterLootDrop(ATPS_ShootCharacter* Character);
+
+	/** 内部公共辅助：贴地生成一个掉落包容器（阵亡全掉与背包单件丢弃共用） */
+	ALootContainerActor* SpawnLootCrateAtLocation(const ATPS_ShootCharacter* Character, const FVector& OriginLocation) const;
 
 	/** 检查是否所有仍在场玩家均已阵亡（断线离场时排除正在离场的 Controller） */
 	bool AreAllPlayersDead(const AController* ExcludedController = nullptr) const;
