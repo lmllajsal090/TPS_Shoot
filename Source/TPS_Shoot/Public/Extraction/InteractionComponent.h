@@ -80,10 +80,10 @@ protected:
 private:
 	ATPS_ShootCharacter* GetOwnerCharacter() const;
 	bool IsOwnerLocallyControlled() const;
-	bool IsOwnerAuthority() const;
-	bool CanOwnerInteractNow() const;
+	bool CanOwnerInteractNow(const ATPS_ShootCharacter* OwnerChar) const;
 
 	void RefreshFocusedInteractable();
+	void ScanFocusedInteractable(ATPS_ShootCharacter* OwnerChar);
 	void CancelLocalInteraction();
 
 	UFUNCTION(Server, Reliable)

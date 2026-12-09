@@ -51,7 +51,7 @@ void UHealthComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 
 void UHealthComponent::InitializeHealth()
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority()) return;
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority()) return;
 	
 	MaxHealth = FMath::Max(MaxHealth, 1.f);
 	CurrentHealth = MaxHealth;
@@ -76,7 +76,7 @@ void UHealthComponent::ApplyDamage(float Damage)
 
 void UHealthComponent::ApplyDamageInternal(float Damage, FDamageTakenEvent Event)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() ||
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority() ||
 		bIsDead || !FMath::IsFinite(Damage) || Damage <= 0.f)
 	{
 		return;
@@ -120,7 +120,7 @@ void UHealthComponent::ApplyDamageInternal(float Damage, FDamageTakenEvent Event
 
 void UHealthComponent::Heal(float HealValue)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() ||
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority() ||
 		bIsDead || !FMath::IsFinite(HealValue) || HealValue <= 0.f)
 	{
 		return;
@@ -169,7 +169,7 @@ void UHealthComponent::HandleTakePointDamage(AActor* DamagedActor, float Damage,
 	FVector HitLocation, UPrimitiveComponent* FHitComponent, FName BoneName, FVector ShotFromDirection,
 	const UDamageType* DamageType, AActor* DamageCauser)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() || bIsDead || Damage <= 0.f)
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority() || bIsDead || Damage <= 0.f)
 	{
 		PendingPointHit.Reset();
 		return;

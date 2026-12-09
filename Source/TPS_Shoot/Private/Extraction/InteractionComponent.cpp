@@ -53,15 +53,8 @@ bool UInteractionComponent::IsOwnerLocallyControlled() const
 	return IsValid(OwnerChar) && OwnerChar->IsLocallyControlled();
 }
 
-bool UInteractionComponent::IsOwnerAuthority() const
+bool UInteractionComponent::CanOwnerInteractNow(const ATPS_ShootCharacter* OwnerChar) const
 {
-	const AActor* OwnerActor = GetOwner();
-	return IsValid(OwnerActor) && OwnerActor->HasAuthority();
-}
-
-bool UInteractionComponent::CanOwnerInteractNow() const
-{
-	const ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
 	if (!IsValid(OwnerChar) || OwnerChar->IsDead())
 	{
 		return false;
@@ -85,7 +78,7 @@ FText UInteractionComponent::GetFocusedInteractPrompt() const
 {
 	const ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
 	AActor* TargetActor = FocusedInteractable.Get();
-	if (!IsValid(OwnerChar) || !IsValid(TargetActor) || !CanOwnerInteractNow())
+	if (!IsValid(TargetActor) || !CanOwnerInteractNow(OwnerChar))
 	{
 		return FText::GetEmpty();
 	}
@@ -118,7 +111,7 @@ FText UInteractionComponent::GetHUDInteractPrompt(bool& bOutHold) const
 {
 	bOutHold = false;
 	const ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
-	if (!IsValid(OwnerChar) || !CanOwnerInteractNow())
+	if (!CanOwnerInteractNow(OwnerChar))
 	{
 		return FText::GetEmpty();
 	}
@@ -166,13 +159,18 @@ void UInteractionComponent::StartDetectTimer()
 void UInteractionComponent::RefreshFocusedInteractable()
 {
 	ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
-	if (!IsValid(OwnerChar) || !OwnerChar->IsLocallyControlled() || !CanOwnerInteractNow())
+	if (!CanOwnerInteractNow(OwnerChar) || !OwnerChar->IsLocallyControlled())
 	{
 		FocusedInteractable.Reset();
 		CancelLocalInteraction();
 		return;
 	}
 
+	ScanFocusedInteractable(OwnerChar);
+}
+
+void UInteractionComponent::ScanFocusedInteractable(ATPS_ShootCharacter* OwnerChar)
+{
 	UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -240,13 +238,13 @@ void UInteractionComponent::RefreshFocusedInteractable()
 void UInteractionComponent::StartInteract()
 {
 	ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
-	if (!IsValid(OwnerChar) || !OwnerChar->IsLocallyControlled() || !CanOwnerInteractNow())
+	if (!CanOwnerInteractNow(OwnerChar) || !OwnerChar->IsLocallyControlled())
 	{
 		return;
 	}
 
 	// 按下瞬间立刻刷新一次探测，消除 0.1s 采样间隔带来的手感延迟。
-	RefreshFocusedInteractable();
+	ScanFocusedInteractable(OwnerChar);
 
 	AActor* TargetActor = FocusedInteractable.Get();
 	const IInteractableInterface* Interactable = IsValid(TargetActor)
@@ -310,13 +308,14 @@ void UInteractionComponent::CancelAllInteractions()
 void UInteractionComponent::ServerStartInteract_Implementation(AActor* TargetActor)
 {
 	ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
-	if (!CanOwnerInteractNow() || !IsValid(TargetActor))
+	if (!CanOwnerInteractNow(OwnerChar) || !IsValid(TargetActor))
 	{
 		ClientNotifyInteractEnded(TargetActor, false);
 		return;
 	}
 
-	if (UWorld* World = GetWorld())
+	UWorld* World = GetWorld();
+	if (World)
 	{
 		World->GetTimerManager().ClearTimer(ServerInteractTimerHandle);
 	}
@@ -338,7 +337,7 @@ void UInteractionComponent::ServerStartInteract_Implementation(AActor* TargetAct
 	}
 
 	ServerInteractingTarget = TargetActor;
-	if (UWorld* World = GetWorld())
+	if (World)
 	{
 		World->GetTimerManager().SetTimer(
 			ServerInteractTimerHandle,
@@ -381,7 +380,7 @@ void UInteractionComponent::HandleServerInteractComplete()
 	ServerInteractingTarget.Reset();
 
 	ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
-	if (!IsOwnerAuthority() || !CanOwnerInteractNow() || !IsValid(TargetActor))
+	if (!CanOwnerInteractNow(OwnerChar) || !OwnerChar->HasAuthority() || !IsValid(TargetActor))
 	{
 		ClientNotifyInteractEnded(TargetActor, false);
 		return;

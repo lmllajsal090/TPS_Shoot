@@ -6,6 +6,7 @@
 #include "Extraction/ExtractionTypes.h"
 #include "BackpackWidget.generated.h"
 
+class APlayerController;
 class ATPS_ShootCharacter;
 class ATPS_ShootGameState;
 class UButton;
@@ -70,7 +71,7 @@ protected:
 	TObjectPtr<UButton> DropButton;
 
 private:
-	bool CanUseBackpack() const;
+	bool CanUseBackpack(const APlayerController* Player, const ATPS_ShootCharacter* Character) const;
 	void BuildGrid();
 	void RefreshItems();
 

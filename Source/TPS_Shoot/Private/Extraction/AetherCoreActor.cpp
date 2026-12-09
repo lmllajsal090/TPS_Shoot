@@ -65,7 +65,7 @@ bool AAetherCoreActor::ServerExecuteInteract(ATPS_ShootCharacter* Interactor)
 bool AAetherCoreActor::TryPickUp(ATPS_ShootCharacter* Picker)
 {
 	// 服务端单线程原子校验：先验证配置与目标背包全部就绪，再提交 Carrier 防止配置缺失导致状态损坏。
-	if (!HasAuthority() || IsValid(Carrier) || !CanInteract(Picker))
+	if (!HasAuthority() || !CanInteract(Picker))
 	{
 		return false;
 	}

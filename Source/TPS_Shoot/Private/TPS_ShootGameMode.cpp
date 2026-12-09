@@ -230,7 +230,7 @@ bool ATPS_ShootGameMode::IsMatchEnded() const
 void ATPS_ShootGameMode::EvaluateExtractionState()
 {
 	ATPS_ShootGameState* ExtractionGS = GetExtractionGameState();
-	if (!ExtractionGS || IsMatchEnded())
+	if (!ExtractionGS || ExtractionGS->IsMatchEnded())
 	{
 		return;
 	}

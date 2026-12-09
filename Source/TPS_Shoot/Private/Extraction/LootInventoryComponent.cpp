@@ -312,11 +312,6 @@ bool ULootInventoryComponent::CanOwnerModifyInventory(const ATPS_ShootCharacter*
 
 int32 ULootInventoryComponent::TryAddLootItemInternal(ULootItemDataAsset* ItemData, int32 Quantity)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() || !IsValid(ItemData) || Quantity <= 0)
-	{
-		return 0;
-	}
-
 	EnsureGridInitialized();
 
 	const int32 MaxStack = FMath::Max(1, ItemData->MaxStackSize);
@@ -378,7 +373,7 @@ int32 ULootInventoryComponent::TryAddLootItemInternal(ULootItemDataAsset* ItemDa
 
 int32 ULootInventoryComponent::TryAddLootItem(ULootItemDataAsset* ItemData, int32 Quantity)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() || !IsValid(ItemData) || Quantity <= 0)
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority() || !IsValid(ItemData) || Quantity <= 0)
 	{
 		return 0;
 	}
@@ -408,7 +403,7 @@ int32 ULootInventoryComponent::AddLootItemsWithRemainder(
 {
 	OutRemainingEntries.Reset();
 
-	if (!GetOwner() || !GetOwner()->HasAuthority() || Entries.IsEmpty())
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority() || Entries.IsEmpty())
 	{
 		OutRemainingEntries = Entries;
 		return 0;
@@ -623,7 +618,7 @@ void ULootInventoryComponent::ServerSortAndRepack_Implementation()
 
 bool ULootInventoryComponent::RemoveAetherCoreItem()
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority())
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority())
 	{
 		return false;
 	}
@@ -645,7 +640,7 @@ bool ULootInventoryComponent::RemoveAetherCoreItem()
 
 TArray<FLootItemEntry> ULootInventoryComponent::ExtractAllItemsForDrop(bool bExcludeAetherCore)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority())
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority())
 	{
 		return {};
 	}
@@ -677,7 +672,7 @@ TArray<FLootItemEntry> ULootInventoryComponent::ExtractAllItemsForDrop(bool bExc
 
 void ULootInventoryComponent::RecalculateSummary()
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority())
+	if (const AActor* Owner = GetOwner(); !Owner || !Owner->HasAuthority())
 	{
 		return;
 	}

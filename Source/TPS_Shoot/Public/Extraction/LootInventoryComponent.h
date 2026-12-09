@@ -185,7 +185,7 @@ private:
 
 	bool CanOwnerModifyInventory(const ATPS_ShootCharacter* OwnerChar) const;
 
-	/** 内部辅助：尝试向当前网格装入指定数量，不触发 RecalculateSummary（供批量调用复用） */
+	/** 装入调用方已在服务端校验的物品与数量，汇总由调用方负责 */
 	int32 TryAddLootItemInternal(ULootItemDataAsset* ItemData, int32 Quantity);
 
 	/** 服务端根据当前 LootItems 重新汇总 TotalLootValue 与 bCarryingAetherCore，并主动广播 OnInventoryUpdated */

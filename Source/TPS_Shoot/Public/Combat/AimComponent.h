@@ -77,10 +77,10 @@ protected:
 
 private:
 	ATPS_ShootCharacter* GetOwnerCharacter() const;
-	bool CanAimNow() const;
+	bool CanAimNow(const ATPS_ShootCharacter& OwnerChar) const;
 
 	void SetAiming(bool bNewAiming);
-	void ApplyAimingState();
+	void ApplyAimingState(ATPS_ShootCharacter& OwnerChar);
 
 	UFUNCTION(Server, Reliable)
 	void ServerSetAiming(bool bNewAiming);

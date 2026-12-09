@@ -57,7 +57,12 @@ bool UEnemyCombatComponent::IsOnCooldown() const
 
 bool UEnemyCombatComponent::CanStartAttack(AActor* TargetActor) const
 {
-	const AEnemyBase* OwnerEnemy = GetOwnerEnemy();
+	float DistanceToTarget = 0.f;
+	return CheckAttackStart(GetOwnerEnemy(), TargetActor, DistanceToTarget);
+}
+
+bool UEnemyCombatComponent::CheckAttackStart(const AEnemyBase* OwnerEnemy, AActor* TargetActor, float& OutDistanceToTarget) const
+{
 	if (!IsValid(OwnerEnemy) || !OwnerEnemy->HasAuthority() || OwnerEnemy->IsDead())
 	{
 		return false;
@@ -86,25 +91,20 @@ bool UEnemyCombatComponent::CanStartAttack(AActor* TargetActor) const
 		}
 	}
 
-	const float DistanceToTarget = OwnerEnemy->GetDistanceTo(TargetActor);
-	return DistanceToTarget <= CombatConfig->GetMaxAttackRange();
+	OutDistanceToTarget = OwnerEnemy->GetDistanceTo(TargetActor);
+	return OutDistanceToTarget <= CombatConfig->GetMaxAttackRange();
 }
 
 bool UEnemyCombatComponent::TryStartAttack(AActor* TargetActor)
 {
-	if (!CanStartAttack(TargetActor))
-	{
-		return false;
-	}
-
-	AEnemyBase* OwnerEnemy = GetOwnerEnemy();
+	const AEnemyBase* OwnerEnemy = GetOwnerEnemy();
 	UWorld* World = GetWorld();
-	if (!IsValid(OwnerEnemy) || !World)
+	float DistanceToTarget = 0.f;
+	if (!World || !CheckAttackStart(OwnerEnemy, TargetActor, DistanceToTarget))
 	{
 		return false;
 	}
 
-	const float DistanceToTarget = OwnerEnemy->GetDistanceTo(TargetActor);
 	const int32 SelectedIndex = CombatConfig->SelectAttackIndex(DistanceToTarget, LastAttackIndex);
 	if (!CombatConfig->Attacks.IsValidIndex(SelectedIndex))
 	{
@@ -129,7 +129,7 @@ bool UEnemyCombatComponent::TryStartAttack(AActor* TargetActor)
 	// 前摇期间允许朝向目标，进入挥击判定后释放焦点
 	if (CombatConfig->bFaceTargetDuringWindup)
 	{
-		if (AAIController* AIController = GetOwnerAIController())
+		if (AAIController* AIController = Cast<AAIController>(OwnerEnemy->GetController()))
 		{
 			AIController->SetFocus(TargetActor, EAIFocusPriority::Gameplay);
 			bHasAppliedAttackFocus = true;

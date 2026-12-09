@@ -103,10 +103,8 @@ void UBackpackWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-bool UBackpackWidget::CanUseBackpack() const
+bool UBackpackWidget::CanUseBackpack(const APlayerController* Player, const ATPS_ShootCharacter* Character) const
 {
-	const APlayerController* Player = GetOwningPlayer();
-	const ATPS_ShootCharacter* Character = ObservedCharacter.Get();
 	const UWorld* World = GetWorld();
 	const ATPS_ShootGameState* State = World ? World->GetGameState<ATPS_ShootGameState>() : nullptr;
 	return IsValid(Player) && Player->IsLocalController() && Character && Player->GetPawn() == Character
@@ -120,13 +118,13 @@ void UBackpackWidget::ToggleBackpack()
 		CloseBackpack();
 		return;
 	}
-	if (!CanUseBackpack())
+	APlayerController* Player = GetOwningPlayer();
+	ATPS_ShootCharacter* Character = ObservedCharacter.Get();
+	if (!CanUseBackpack(Player, Character))
 	{
 		return;
 	}
 
-	APlayerController* Player = GetOwningPlayer();
-	ATPS_ShootCharacter* Character = ObservedCharacter.Get();
 	if (UCombatComponent* Combat = Character->FindComponentByClass<UCombatComponent>())
 	{
 		Combat->StopFire();
@@ -192,7 +190,7 @@ void UBackpackWidget::SelectItem(int32 InstanceId)
 
 void UBackpackWidget::SortItems()
 {
-	if (bIsOpen && CanUseBackpack() && !Inventory->IsEmpty())
+	if (bIsOpen && CanUseBackpack(GetOwningPlayer(), ObservedCharacter.Get()) && !Inventory->IsEmpty())
 	{
 		Inventory->RequestSortAndRepack();
 	}
@@ -200,7 +198,7 @@ void UBackpackWidget::SortItems()
 
 void UBackpackWidget::DropSelectedItem()
 {
-	if (bIsOpen && SelectedInstanceId > 0 && CanUseBackpack())
+	if (bIsOpen && SelectedInstanceId > 0 && CanUseBackpack(GetOwningPlayer(), ObservedCharacter.Get()))
 	{
 		Inventory->RequestDropItemByInstanceId(SelectedInstanceId);
 	}

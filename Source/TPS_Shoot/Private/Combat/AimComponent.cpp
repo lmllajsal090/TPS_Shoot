@@ -35,7 +35,7 @@ void UAimComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (const ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter())
+	if (ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter(); IsValid(OwnerChar))
 	{
 		if (const USpringArmComponent* CameraBoom = OwnerChar->GetCameraBoom())
 		{
@@ -51,7 +51,8 @@ void UAimComponent::BeginPlay()
 		}
 
 		bAimSettingsInitialized = true;
-		ApplyAimingState();
+		bIsAiming = bIsAiming && CanAimNow(*OwnerChar);
+		ApplyAimingState(*OwnerChar);
 	}
 }
 
@@ -60,10 +61,9 @@ ATPS_ShootCharacter* UAimComponent::GetOwnerCharacter() const
 	return Cast<ATPS_ShootCharacter>(GetOwner());
 }
 
-bool UAimComponent::CanAimNow() const
+bool UAimComponent::CanAimNow(const ATPS_ShootCharacter& OwnerChar) const
 {
-	const ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
-	if (!IsValid(OwnerChar) || OwnerChar->IsDead())
+	if (OwnerChar.IsDead())
 	{
 		return false;
 	}
@@ -95,7 +95,10 @@ void UAimComponent::StopAiming()
 void UAimComponent::ForceStopAiming()
 {
 	bIsAiming = false;
-	ApplyAimingState();
+	if (ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter(); IsValid(OwnerChar))
+	{
+		ApplyAimingState(*OwnerChar);
+	}
 }
 
 void UAimComponent::SetAiming(bool bNewAiming)
@@ -106,7 +109,7 @@ void UAimComponent::SetAiming(bool bNewAiming)
 		return;
 	}
 
-	if (bNewAiming && !CanAimNow())
+	if (bNewAiming && !CanAimNow(*OwnerChar))
 	{
 		return;
 	}
@@ -118,7 +121,7 @@ void UAimComponent::SetAiming(bool bNewAiming)
 
 	// 本地先应用开镜表现保证手感想应，再同步给权威服务端。
 	bIsAiming = bNewAiming;
-	ApplyAimingState();
+	ApplyAimingState(*OwnerChar);
 
 	if (!OwnerChar->HasAuthority())
 	{
@@ -128,35 +131,35 @@ void UAimComponent::SetAiming(bool bNewAiming)
 
 void UAimComponent::ServerSetAiming_Implementation(bool bNewAiming)
 {
-	bIsAiming = bNewAiming && CanAimNow();
-	ApplyAimingState();
+	ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
+	if (!IsValid(OwnerChar))
+	{
+		bIsAiming = false;
+		return;
+	}
+
+	bIsAiming = bNewAiming && CanAimNow(*OwnerChar);
+	ApplyAimingState(*OwnerChar);
 }
 
 void UAimComponent::OnRep_IsAiming()
 {
-	ApplyAimingState();
+	if (ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter(); IsValid(OwnerChar))
+	{
+		// 延迟到达的网络同步不得在死亡或局终后重新开启瞄准。
+		bIsAiming = bIsAiming && CanAimNow(*OwnerChar);
+		ApplyAimingState(*OwnerChar);
+	}
 }
 
-void UAimComponent::ApplyAimingState()
+void UAimComponent::ApplyAimingState(ATPS_ShootCharacter& OwnerChar)
 {
-	ATPS_ShootCharacter* OwnerChar = GetOwnerCharacter();
-	if (!IsValid(OwnerChar))
-	{
-		return;
-	}
-
-	// 延迟到达的网络同步不得在死亡或局终后重新开启瞄准。
-	if (bIsAiming && !CanAimNow())
-	{
-		bIsAiming = false;
-	}
-
 	if (!bAimSettingsInitialized)
 	{
 		return;
 	}
 
-	if (UCharacterMovementComponent* MoveComp = OwnerChar->GetCharacterMovement())
+	if (UCharacterMovementComponent* MoveComp = OwnerChar.GetCharacterMovement())
 	{
 		MoveComp->MaxWalkSpeed = bIsAiming ? AimWalkSpeed : NormalWalkSpeed;
 	}
@@ -164,10 +167,10 @@ void UAimComponent::ApplyAimingState()
 	OnAimStateChanged.Broadcast(bIsAiming);
 
 	// 仅在本地控制角色且当前镜头尚未到达目标值时按需开启 Tick。
-	if (OwnerChar->IsLocallyControlled())
+	if (OwnerChar.IsLocallyControlled())
 	{
-		const USpringArmComponent* CameraBoom = OwnerChar->GetCameraBoom();
-		const UCameraComponent* FollowCamera = OwnerChar->GetFollowCamera();
+		const USpringArmComponent* CameraBoom = OwnerChar.GetCameraBoom();
+		const UCameraComponent* FollowCamera = OwnerChar.GetFollowCamera();
 		const float TargetArm = bIsAiming ? AimArmLength : NormalArmLength;
 		const float TargetFOV = bIsAiming ? AimFOV : NormalFOV;
 

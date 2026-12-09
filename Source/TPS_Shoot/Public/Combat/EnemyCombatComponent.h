@@ -76,6 +76,7 @@ protected:
 	void MulticastStopAttackMontage(float BlendOutTime);
 
 private:
+	bool CheckAttackStart(const AEnemyBase* OwnerEnemy, AActor* TargetActor, float& OutDistanceToTarget) const;
 	void HandleAttackHitWindow(uint32 InAttackId);
 	void HandleAttackComplete(uint32 InAttackId);
 

@@ -25,7 +25,7 @@ UCombatComponent::UCombatComponent()
 
 void UCombatComponent::RegisterInitialWeapon(AWeaponBase* Weapon)
 {
-	if (!IsValid(GetOwner()) ||!GetOwner()->HasAuthority() ||!IsValid(Weapon))
+	if (const AActor* Owner = GetOwner(); !IsValid(Owner) || !Owner->HasAuthority() || !IsValid(Weapon))
 	{
 		return;
 	}
@@ -60,13 +60,15 @@ void UCombatComponent::Reload()
 {
 	ATPS_ShootCharacter* Character = Cast<ATPS_ShootCharacter>(GetOwner());
 
-	if (!IsValid(Character) ||!Character->HasAuthority() ||Character->IsDead() ||
-		!IsValid(Character->EquippedWeapon)||bIsSwitchingWeapon)
+	if (!IsValid(Character) || !Character->HasAuthority() || Character->IsDead() || bIsSwitchingWeapon)
 	{
 		return;
 	}
 
-	GetCurrentWeapon()->StartReload();
+	if (AWeaponBase* Weapon = Character->EquippedWeapon; IsValid(Weapon))
+	{
+		Weapon->StartReload();
+	}
 }
 
 void UCombatComponent::StartFire()
@@ -109,7 +111,7 @@ void UCombatComponent::StopFire()
 
 void UCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (IsValid(GetOwner()) && GetOwner()->HasAuthority())
+	if (const AActor* Owner = GetOwner(); IsValid(Owner) && Owner->HasAuthority())
 	{
 		for (AWeaponBase* Weapon:WeaponSlots)
 		{
@@ -145,7 +147,7 @@ void UCombatComponent::AttachWeaponToSocket(AWeaponBase* Weapon, FName SocketNam
 
 void UCombatComponent::FinishWeaponSwitch()
 {
-	if (!IsValid(GetOwner()) || !GetOwner()->HasAuthority())
+	if (const AActor* Owner = GetOwner(); !IsValid(Owner) || !Owner->HasAuthority())
 	{
 		return;
 	}
@@ -166,7 +168,7 @@ void UCombatComponent::FinishWeaponSwitch()
 void UCombatComponent::CancelWeaponSwitch()
 {
 	// Equipment and weapon visibility remain server-authoritative.
-	if (!IsValid(GetOwner()) || !GetOwner()->HasAuthority())
+	if (const AActor* Owner = GetOwner(); !IsValid(Owner) || !Owner->HasAuthority())
 	{
 		return;
 	}
