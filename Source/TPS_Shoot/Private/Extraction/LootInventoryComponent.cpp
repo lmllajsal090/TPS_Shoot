@@ -287,9 +287,8 @@ bool ULootInventoryComponent::HasDroppableItems(bool bExcludeAetherCore) const
 	return false;
 }
 
-bool ULootInventoryComponent::CanOwnerModifyInventory() const
+bool ULootInventoryComponent::CanOwnerModifyInventory(const ATPS_ShootCharacter* OwnerChar) const
 {
-	const ATPS_ShootCharacter* OwnerChar = Cast<ATPS_ShootCharacter>(GetOwner());
 	if (!IsValid(OwnerChar) || OwnerChar->IsDead())
 	{
 		return false;
@@ -466,13 +465,8 @@ void ULootInventoryComponent::AddLootItems(const TArray<FLootItemEntry>& Entries
 
 void ULootInventoryComponent::RequestDropItemByInstanceId(int32 InstanceId)
 {
-	if (InstanceId <= 0 || !CanOwnerModifyInventory())
-	{
-		return;
-	}
-
 	const ATPS_ShootCharacter* OwnerChar = Cast<ATPS_ShootCharacter>(GetOwner());
-	if (!IsValid(OwnerChar) || !OwnerChar->IsLocallyControlled())
+	if (InstanceId <= 0 || !CanOwnerModifyInventory(OwnerChar) || !OwnerChar->IsLocallyControlled())
 	{
 		return;
 	}
@@ -482,15 +476,15 @@ void ULootInventoryComponent::RequestDropItemByInstanceId(int32 InstanceId)
 
 void ULootInventoryComponent::ServerDropItemByInstanceId_Implementation(int32 InstanceId)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() || !CanOwnerModifyInventory() || InstanceId <= 0)
+	ATPS_ShootCharacter* OwnerChar = Cast<ATPS_ShootCharacter>(GetOwner());
+	if (InstanceId <= 0 || !CanOwnerModifyInventory(OwnerChar) || !OwnerChar->HasAuthority())
 	{
 		return;
 	}
 
-	ATPS_ShootCharacter* OwnerChar = Cast<ATPS_ShootCharacter>(GetOwner());
 	UWorld* World = GetWorld();
 	ATPS_ShootGameMode* GM = World ? World->GetAuthGameMode<ATPS_ShootGameMode>() : nullptr;
-	if (!IsValid(OwnerChar) || !IsValid(GM))
+	if (!IsValid(GM))
 	{
 		return;
 	}
@@ -539,13 +533,8 @@ void ULootInventoryComponent::ServerDropItemByInstanceId_Implementation(int32 In
 
 void ULootInventoryComponent::RequestSortAndRepack()
 {
-	if (!CanOwnerModifyInventory())
-	{
-		return;
-	}
-
 	const ATPS_ShootCharacter* OwnerChar = Cast<ATPS_ShootCharacter>(GetOwner());
-	if (!IsValid(OwnerChar) || !OwnerChar->IsLocallyControlled())
+	if (!CanOwnerModifyInventory(OwnerChar) || !OwnerChar->IsLocallyControlled())
 	{
 		return;
 	}
@@ -555,7 +544,8 @@ void ULootInventoryComponent::RequestSortAndRepack()
 
 void ULootInventoryComponent::ServerSortAndRepack_Implementation()
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() || !CanOwnerModifyInventory() || LootItems.Num() <= 1)
+	const ATPS_ShootCharacter* OwnerChar = Cast<ATPS_ShootCharacter>(GetOwner());
+	if (LootItems.Num() <= 1 || !CanOwnerModifyInventory(OwnerChar) || !OwnerChar->HasAuthority())
 	{
 		return;
 	}

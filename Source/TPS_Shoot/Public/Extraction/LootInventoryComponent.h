@@ -19,6 +19,7 @@
 #include "Extraction/ExtractionTypes.h"
 #include "LootInventoryComponent.generated.h"
 
+class ATPS_ShootCharacter;
 class ULootItemDataAsset;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLootInventoryUpdated, int32, NewTotalValue);
@@ -182,7 +183,7 @@ private:
 		int32& OutY,
 		bool& bOutRotated) const;
 
-	bool CanOwnerModifyInventory() const;
+	bool CanOwnerModifyInventory(const ATPS_ShootCharacter* OwnerChar) const;
 
 	/** 内部辅助：尝试向当前网格装入指定数量，不触发 RecalculateSummary（供批量调用复用） */
 	int32 TryAddLootItemInternal(ULootItemDataAsset* ItemData, int32 Quantity);

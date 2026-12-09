@@ -21,7 +21,7 @@ public class TPS_Shoot : ModuleRules
 			"Niagara"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "OpenSubdiv" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "OpenSubdiv", "SlateCore" });
 
 		// Public/ 与 Private/ 目录由 UBT 自动加入模块包含路径，无需手动添加模块根目录。
 

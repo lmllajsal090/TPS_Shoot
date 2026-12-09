@@ -74,6 +74,13 @@ stateDiagram-v2
 - `Source/TPS_Shoot/Extraction/LootItemDataAsset.h/.cpp`（继承 `UDataAsset`）：
   - `FName ItemId`、`FText DisplayName`、`ELootRarity Rarity`、`int32 BaseValue`、`bool bIsAetherCore`、`TObjectPtr<UTexture2D> Icon`
 
+### 2D 背包 UI
+
+- 按 Tab 打开战利品背包，Tab、Esc 和关闭按钮返回战斗输入。Pawn 更换、角色阵亡或对局结算时关闭面板。
+- 容量取自背包组件。按条目的网格位置、有效宽高绘制图标，旋转后的物品占格随数据更新。面板显示占用格数、携带总估值与选中堆叠的数量和估值。
+- 仅所有者客户端读取战利品明细。`OnInventoryUpdated` 驱动刷新，打开时读取当前数据。一键整理和丢弃选中项调用现有请求，根据服务端结果刷新。
+- 验收尝试空包、入包后打开、2D 旋转、同类堆叠、空间不足、按键和按钮关闭、整理、丢弃、重生与双人 PIE。远端客户端只显示自己的条目。
+
 ### Step 2：`IInteractableInterface` + `ULootInventoryComponent`
 - `Source/TPS_Shoot/Extraction/InteractableInterface.h`：
   - `CanInteract(const ATPS_ShootCharacter* Interactor) const`

@@ -10,6 +10,7 @@
 #include "UI/StateBarWidget.h"
 #include "Health/HealthComponent.h"
 #include "UI/AmmoWidget.h"
+#include "UI/BackpackWidget.h"
 #include "UI/CrosshairWidget.h"
 #include "UI/ExtractionStatusWidget.h"
 #include "UI/InteractionPromptWidget.h"
@@ -52,6 +53,10 @@ void UTPSMainHUD::SetObservedCharacter(ATPS_ShootCharacter* Character)
 	if (IsValid(InteractionPromptWidget))
 	{
 		InteractionPromptWidget->SetObservedCharacter(Character);
+	}
+	if (IsValid(BackpackWidget))
+	{
+		BackpackWidget->SetObservedCharacter(Character);
 	}
 	
 	if (ObservedHealthComponent.IsValid())

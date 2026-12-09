@@ -6,9 +6,13 @@
 #include "Engine/LocalPlayer.h"
 #include "InputMappingContext.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/InputComponent.h"
 #include "TPS_Shoot.h"
 #include "TPS_ShootCharacter.h"
 #include "TPS_ShootGameMode.h"
+#include "UI/BackpackWidget.h"
+#include "UI/TPSHUD.h"
+#include "UI/TPSMainHUD.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 void ATPS_ShootPlayerController::BeginPlay()
@@ -60,6 +64,11 @@ void ATPS_ShootPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 
+	if (IsLocalPlayerController() && InputComponent)
+	{
+		InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &ATPS_ShootPlayerController::ToggleBackpack);
+	}
+
 	// only add IMCs for local player controllers
 	if (IsLocalPlayerController())
 	{
@@ -80,6 +89,15 @@ void ATPS_ShootPlayerController::SetupInputComponent()
 				}
 			}
 		}
+	}
+}
+
+void ATPS_ShootPlayerController::ToggleBackpack()
+{
+	const ATPSHUD* HUD = GetHUD<ATPSHUD>();
+	if (HUD && IsValid(HUD->MainHUD) && IsValid(HUD->MainHUD->BackpackWidget))
+	{
+		HUD->MainHUD->BackpackWidget->ToggleBackpack();
 	}
 }
 

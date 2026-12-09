@@ -4,15 +4,21 @@
 
 ## 当前状态与下一步
 
-**交接更新于 2026-12-03。当前阶段为 Phase 2 / M2.4。**
+**交接更新于 2026-12-06。当前阶段为 Phase 2 / M2.4。**
 
-- **已完成**　M2.1–M2.3 搜撤 C++ 核心闭环已实现。主 HUD 已装配 `WBP_InteractionPrompt` 和 `WBP_ExtractionStatus`，覆盖交互提示、搜箱读条、入包反馈、全局倒计时、撤离读条和结算状态。
+- **已完成**　M2.1–M2.3 搜撤 C++ 核心闭环已实现。主 HUD 已装配 `WBP_InteractionPrompt` 和 `WBP_ExtractionStatus`，覆盖交互提示、搜箱读条、入包反馈、全局倒计时、撤离读条和结算状态。独立背包面板已接入主 HUD。
 - **已验证**　DebugGame Editor 构建和三个 Widget Blueprint 的重新加载与编译通过。在 `Lvl_SciFiExtraction_Expanded` 的单人 PIE 中验证了搜箱取消与成功入包、拾取核心触发倒计时、进出撤离区、撤离成功和超时失败。
-- **待办与待验收**　优先跑双人 Listen Server PIE，分别检查主机和远端客户端的交互与 HUD 同步，以及持宝者阵亡或断线后的掉落、重拾和撤离。核对掉包资产配置并补测全队阵亡和不同窗口尺寸。后续补齐携带价值清单和重开按钮。当前计划见 [路线图](02_Roadmap.md)，联机检查的调用链见 [搜撤调度指南](04_Extraction_Dispatch_Guide.md)。
+- **待办与待验收**　优先跑双人 Listen Server PIE，分别检查主机和远端客户端的交互与 HUD 同步，以及持宝者阵亡或断线后的掉落、重拾和撤离。核对掉包资产配置并补测全队阵亡和不同窗口尺寸。后续补齐重开按钮。当前计划见 [路线图](02_Roadmap.md)，联机检查的调用链见 [搜撤调度指南](04_Extraction_Dispatch_Guide.md)。
 
 ---
 
 ## 变更日志（Changelog）
+
+### 2026-12-06 · 2D 战利品背包界面
+
+- `WBP_MainHUD` 装配独立的 `WBP_Backpack`，格子和物品卡样式分别由 `WBP_BackpackCell` 与 `WBP_BackpackItem` 管理。默认按 Tab 开关，Esc 或关闭按钮也可退出。
+- `UBackpackWidget` 绑定本地角色的库存委托，使用已复制的条目、占格坐标及有效宽高向蓝图提供数据。选中物品按 `InstanceId` 跟踪，整理及丢弃复用背包组件的服务端请求。
+- DebugGame Editor 和四个 Widget Blueprint 编译通过。单人 PIE 验证了 Tab 打开、关闭按钮恢复输入、空包、入包和选中、整理重排、丢弃、结算自动关闭，以及临时 2×5 物资旋转为 5×2 后的堆叠显示。双人 Listen Server 和断线重连待验收。
 
 ### 2026-12-04 · 2D 空间网格背包 C++ 核心落地（方案 2）
 

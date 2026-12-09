@@ -19,6 +19,7 @@ class UCrosshairWidget;
 class UAmmoWidget;
 class UExtractionStatusWidget;
 class UInteractionPromptWidget;
+class UBackpackWidget;
 
 UCLASS()
 class TPS_SHOOT_API UTPSMainHUD : public UUserWidget
@@ -40,6 +41,9 @@ public:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UInteractionPromptWidget> InteractionPromptWidget;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBackpackWidget> BackpackWidget;
 
 	UFUNCTION()
 	void SetObservedCharacter(ATPS_ShootCharacter* Character);
