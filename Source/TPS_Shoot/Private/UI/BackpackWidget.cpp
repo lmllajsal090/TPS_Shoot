@@ -4,7 +4,9 @@
 #include "Combat/AimComponent.h"
 #include "Combat/CombatComponent.h"
 #include "Components/Button.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EnhancedInputSubsystems.h"
 #include "Extraction/InteractionComponent.h"
 #include "Extraction/LootInventoryComponent.h"
 #include "Extraction/LootItemDataAsset.h"
@@ -12,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Health/HealthComponent.h"
 #include "TPS_ShootCharacter.h"
+#include "TPS_ShootPlayerController.h"
 
 namespace
 {
@@ -177,9 +180,45 @@ void UBackpackWidget::CloseBackpack()
 	}
 }
 
+bool UBackpackWidget::IsBackpackCloseKey(const FKey& Key) const
+{
+	if (!Key.IsValid())
+	{
+		return false;
+	}
+
+	const ATPS_ShootPlayerController* PC = Cast<ATPS_ShootPlayerController>(GetOwningPlayer());
+	const UEnhancedInputLocalPlayerSubsystem* Input = PC
+		? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer())
+		: nullptr;
+
+	bool bHasConfiguredCloseAction = false;
+	if (PC && Input)
+	{
+		if (const UInputAction* ToggleAction = PC->GetToggleBackpackAction())
+		{
+			if (Input->QueryKeysMappedToAction(ToggleAction).Contains(Key))
+			{
+				return true;
+			}
+		}
+		if (const UInputAction* CloseAction = PC->GetCloseBackpackAction())
+		{
+			bHasConfiguredCloseAction = true;
+			if (Input->QueryKeysMappedToAction(CloseAction).Contains(Key))
+			{
+				return true;
+			}
+		}
+	}
+
+	// 若尚未在蓝图中配置 CloseBackpackAction，则保留 Esc 兜底，防止 UIOnly 模式下无法关包。
+	return !bHasConfiguredCloseAction && Key == EKeys::Escape;
+}
+
 FReply UBackpackWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& KeyEvent)
 {
-	if (bIsOpen && (KeyEvent.GetKey() == EKeys::Tab || KeyEvent.GetKey() == EKeys::Escape))
+	if (bIsOpen && IsBackpackCloseKey(KeyEvent.GetKey()))
 	{
 		if (!KeyEvent.IsRepeat())
 		{

@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "TPS_ShootPlayerController.generated.h"
 
+class UInputAction;
 class UInputMappingContext;
 class UUserWidget;
 
@@ -22,6 +23,10 @@ UCLASS(abstract)
 class ATPS_ShootPlayerController : public APlayerController
 {
 	GENERATED_BODY()
+
+public:
+	const UInputAction* GetToggleBackpackAction() const { return ToggleBackpackAction.Get(); }
+	const UInputAction* GetCloseBackpackAction() const { return CloseBackpackAction.Get(); }
 	
 protected:
 
@@ -32,6 +37,14 @@ protected:
 	/** Input Mapping Contexts */
 	UPROPERTY(EditAnywhere, Category="Input|Input Mappings")
 	TArray<UInputMappingContext*> MobileExcludedMappingContexts;
+
+	/** 开关背包的 Enhanced Input 动作（在 IMC 中配置，如 Tab） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> ToggleBackpackAction;
+
+	/** 关闭背包的 Enhanced Input 动作（在 IMC 中配置，如 Escape） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> CloseBackpackAction;
 
 	/** Mobile controls widget to spawn */
 	UPROPERTY(EditAnywhere, Category="Input|Touch Controls")
@@ -59,5 +72,6 @@ protected:
 
 private:
 	void ToggleBackpack();
+	void CloseBackpack();
 
 };

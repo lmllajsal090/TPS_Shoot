@@ -2,8 +2,10 @@
 
 
 #include "TPS_ShootPlayerController.h"
+#include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/InputComponent.h"
@@ -64,14 +66,29 @@ void ATPS_ShootPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 
-	if (IsLocalPlayerController() && InputComponent)
-	{
-		InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &ATPS_ShootPlayerController::ToggleBackpack);
-	}
-
-	// only add IMCs for local player controllers
+	// only add IMCs and bind local UI actions for local player controllers
 	if (IsLocalPlayerController())
 	{
+		if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
+		{
+			if (ToggleBackpackAction)
+			{
+				EnhancedInputComponent->BindAction(
+					ToggleBackpackAction,
+					ETriggerEvent::Started,
+					this,
+					&ATPS_ShootPlayerController::ToggleBackpack);
+			}
+			if (CloseBackpackAction)
+			{
+				EnhancedInputComponent->BindAction(
+					CloseBackpackAction,
+					ETriggerEvent::Started,
+					this,
+					&ATPS_ShootPlayerController::CloseBackpack);
+			}
+		}
+
 		// Add Input Mapping Contexts
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 		{
@@ -98,6 +115,15 @@ void ATPS_ShootPlayerController::ToggleBackpack()
 	if (HUD && IsValid(HUD->MainHUD) && IsValid(HUD->MainHUD->BackpackWidget))
 	{
 		HUD->MainHUD->BackpackWidget->ToggleBackpack();
+	}
+}
+
+void ATPS_ShootPlayerController::CloseBackpack()
+{
+	const ATPSHUD* HUD = GetHUD<ATPSHUD>();
+	if (HUD && IsValid(HUD->MainHUD) && IsValid(HUD->MainHUD->BackpackWidget))
+	{
+		HUD->MainHUD->BackpackWidget->CloseBackpack();
 	}
 }
 
