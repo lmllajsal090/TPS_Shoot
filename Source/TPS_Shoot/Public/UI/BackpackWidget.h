@@ -72,6 +72,7 @@ protected:
 
 private:
 	bool CanUseBackpack(const APlayerController* Player, const ATPS_ShootCharacter* Character) const;
+	void EnsureMatchStateBound();
 	void BuildGrid();
 	void RefreshItems();
 

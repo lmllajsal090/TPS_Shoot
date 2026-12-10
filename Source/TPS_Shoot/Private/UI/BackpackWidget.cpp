@@ -89,7 +89,18 @@ void UBackpackWidget::SetObservedCharacter(ATPS_ShootCharacter* Character)
 		Health = NewHealth;
 		NewHealth->OnDeath.AddUniqueDynamic(this, &UBackpackWidget::CloseBackpack);
 	}
-	UWorld* World = Character->GetWorld();
+	EnsureMatchStateBound();
+}
+
+void UBackpackWidget::EnsureMatchStateBound()
+{
+	if (MatchState.IsValid())
+	{
+		return;
+	}
+
+	const ATPS_ShootCharacter* Character = ObservedCharacter.Get();
+	UWorld* World = Character ? Character->GetWorld() : GetWorld();
 	if (ATPS_ShootGameState* NewState = World ? World->GetGameState<ATPS_ShootGameState>() : nullptr)
 	{
 		MatchState = NewState;
@@ -124,6 +135,8 @@ void UBackpackWidget::ToggleBackpack()
 	{
 		return;
 	}
+
+	EnsureMatchStateBound();
 
 	if (UCombatComponent* Combat = Character->FindComponentByClass<UCombatComponent>())
 	{
