@@ -14,7 +14,7 @@
 
 ---
 
-### Phase 2：轻量级「搜-打-撤」核心玩法闭环（C++ 与基础 HUD 已接入，双人 PIE 待验收）
+### Phase 2：轻量级「搜-打-撤」核心玩法闭环（双人 PIE 已测试，打包版待回归）
 > 详细设计见：[Docs/Specs/01_Extraction_Loop.md](Specs/01_Extraction_Loop.md) ｜ 类职责与调用链速查：[Docs/04_Extraction_Dispatch_Guide.md](04_Extraction_Dispatch_Guide.md)
 
 - [x] **M2.1 数据模型、统一交互接口与轻量背包（C++）**
@@ -30,11 +30,12 @@
   - `ATPS_ShootCharacter`（本地 0.1s 球形探测 + 按住 `E` 服务端权威读条 RPC + 死亡上报）
 - [-] **M2.4 编辑器资产装配、极简搜打撤 HUD 与双人 PIE 闭环验收**
   - `Lvl_SciFiExtraction_Expanded` 的基础资产与独立 HUD 子组件已接入。单人 PIE 已验证搜箱、核心倒计时、进出撤离区、成功与超时失败。
-  - 战利品背包已接入，可查看占用、估值和物品详情，并使用整理和丢弃。待核对掉包资产配置、补齐重开按钮并完成双人 Listen Server 验收。详细交接见 [进度日志](03_Progress_Log.md#当前状态与下一步)。
+  - 战利品背包已接入，可查看占用、估值和物品详情，并使用整理和丢弃。已完成一轮双人 Listen Server 测试。掉包资产配置与重开按钮随打包版回归核对。详细交接见 [进度日志](03_Progress_Log.md#当前状态与下一步)。
 
 ---
 
 ### Phase 3：第一核心亮点 — 联机体验与网络优化专项
+> [联机实施计划](06_Multiplayer_Implementation_Plan.md) 建议先做 M3.4 双机局域网直连与重开，再采集 M3.3 基线，按数据推进 M3.1、M3.2 并复测。
 > 详细设计见：[Docs/Specs/02_Multiplayer_And_Network_Optimization.md](Specs/02_Multiplayer_And_Network_Optimization.md)
 
 - [ ] **M3.1 客户端开火表现先行（消除 RTT 射击延迟）**

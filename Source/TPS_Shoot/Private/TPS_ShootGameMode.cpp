@@ -19,10 +19,12 @@
 #include "TPS_Shoot.h"
 #include "TPS_ShootCharacter.h"
 #include "TimerManager.h"
+#include "TPS_ShootPlayerState.h"
 
 ATPS_ShootGameMode::ATPS_ShootGameMode()
 {
 	GameStateClass = ATPS_ShootGameState::StaticClass();
+	PlayerStateClass = ATPS_ShootPlayerState::StaticClass();
 }
 
 void ATPS_ShootGameMode::BeginPlay()
