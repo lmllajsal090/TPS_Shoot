@@ -1,3 +1,4 @@
+// 大厅和对局共用玩家身份。全员可见座位与准备状态，背包明细仍由角色组件维护。
 #pragma once
 
 #include "CoreMinimal.h"
@@ -67,6 +68,10 @@ public:
 	void SetReady(bool bNewReady);
 
 	void ResetLobbyReadyState();
+
+protected:
+	virtual void CopyProperties(APlayerState* NewPlayerState) override;
+	virtual void OnRep_PlayerName() override;
 
 private:
 

@@ -12,10 +12,21 @@
 - **Public 依赖**：`AIModule`, `GameplayTasks`, `Core`, `CoreUObject`, `Engine`, `InputCore`, `EnhancedInput`, `UMG`, `Slate`, `Niagara`
 - **启用插件**：`ModelingToolsEditorMode`, `RetargetAssistant`, `PlayFabParty`（Win64 联机支持）
 - **默认关卡与模式**（`Config/DefaultEngine.ini`）：
-  - 默认地图：`/Game/ThirdPerson/Lvl_ThirdPerson`
+  - 默认地图：`/Game/ThirdPerson/Maps/Lvl_SciFiExtraction_Expanded`
   - 默认 GameMode：`/Game/ThirdPerson/Blueprints/BP_ThirdPersonGameMode`
 
 ---
+
+## 四人准备室
+
+`Lvl_Lobby` 通过 World Settings 指定 `ALobbyGameMode`。预览使用关卡中的 `ALobbyStage` 相机和四个待机模型。它们不生成战斗角色，也不持有背包。对局与大厅共用 `ATPS_ShootPlayerState`。
+
+| 职责 | 实现 |
+| --- | --- |
+| 入座和开局 | `ALobbyGameMode` 在登录前与登录时检查房间容量和阶段。普通登录与无缝返回通过 `GenericPlayerInitialization` 分配固定座位。 |
+| 同步 | 成员的 `FLobbyPlayerInfo` 复制房主标记、座位和准备状态。`ALobbyGameState` 监听 `PlayerArray` 与成员变化，另行复制开局阶段和服务端截止时间。 |
+| 本地显示 | `ALobbyPlayerController` 按座位控制模型可见性，显示独立的 `WBP_Lobby`。其中四个 `WBP_LobbySeat` 负责成员卡。按钮仅向所属控制器发送准备或开始请求，倒计时期间才启动数字刷新定时器。 |
+| 切图 | 服务端通过 `?FromLobby` 标识整队开局。对局模式拒绝新连接，结算后整队回厅。`CopyProperties` 保留身份和座位，队员回厅后重新准备。直接打开玩法地图保留原有调试路径。 |
 
 ## 2. 所有权与网络复制拓扑（当前基线）
 

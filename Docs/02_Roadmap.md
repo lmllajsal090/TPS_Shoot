@@ -48,7 +48,8 @@
 - [ ] **M3.3 弱网量化压测报告**
   - 在 2~3 人 Listen Server PIE 下开启弱网模拟（如 `Net PktLag=80 PktLagVariance=20 PktLoss=2`），用 `stat net` / Network Insights 记录优化前后数据并写入文档与 `README.md`
 - [ ] **M3.4 联机建房与加入入口**
-  - 搭建轻量联机会话子系统（`UGameInstanceSubsystem`，支持局域网 Listen Server / `PlayFabParty` 建房与加入）及极简 Host / Join 入口界面
+  - [x] 四人 Listen Server 准备室、固定座位、准备同步、房主开局、整队切图与结算回厅。
+  - [ ] 主菜单 Host / Join、会话创建与销毁、Steam 好友邀请、连接失败提示与打包版双机验证。
 
 ---
 

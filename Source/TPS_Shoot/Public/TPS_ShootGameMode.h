@@ -53,11 +53,14 @@ public:
 	/** 玩家在背包 UI 主动丢弃以太之心时调用（大金贴地掉落并重评撤离状态） */
 	bool HandlePlayerDroppedAetherCore(ATPS_ShootCharacter* Character);
 
-	/** 结算界面的重开入口（仅服务端 ServerTravel 重开当前关卡） */
+	/** 结算后由服务端处理。大厅队伍一起回厅，直接进图沿用原地重开。 */
 	UFUNCTION(BlueprintCallable, Category = "Extraction")
 	void RestartExtractionMatch();
 
 protected:
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void PreLogin(const FString& Options, const FString& Address,
+		const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 	virtual void BeginPlay() override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -120,6 +123,9 @@ private:
 
 	/** 统一对局结束收口：停定时器 -> 原子同步结算摘要 -> 权威停止所有玩家战斗/交互与敌人 AI */
 	void FinalizeMatch(EExtractionMatchPhase EndPhase, EExtractionFailReason Reason, int32 ExtractedValue);
+	bool bFromLobby = false;
+	FTimerHandle ReturnToLobbyTimer;
+	void ReturnToLobby();
 	void ClearAllExtractionTimers();
 
 	TWeakObjectPtr<AAetherCoreActor> ActiveAetherCore;

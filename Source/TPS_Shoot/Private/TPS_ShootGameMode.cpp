@@ -27,6 +27,27 @@ ATPS_ShootGameMode::ATPS_ShootGameMode()
 	PlayerStateClass = ATPS_ShootPlayerState::StaticClass();
 }
 
+void ATPS_ShootGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	bFromLobby = UGameplayStatics::HasOption(Options, TEXT("FromLobby"));
+	if (bFromLobby)
+	{
+		bUseSeamlessTravel = true;
+	}
+}
+
+void ATPS_ShootGameMode::PreLogin(const FString& Options, const FString& Address,
+	const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+	Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
+	// 已在大厅的成员随服务器无缝切图，新的连接才会走这里。
+	if (bFromLobby && ErrorMessage.IsEmpty())
+	{
+		ErrorMessage = TEXT("MatchInProgress");
+	}
+}
+
 void ATPS_ShootGameMode::BeginPlay()
 {
 	Super::BeginPlay();
@@ -55,6 +76,7 @@ void ATPS_ShootGameMode::BeginPlay()
 void ATPS_ShootGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ClearAllExtractionTimers();
+	GetWorldTimerManager().ClearTimer(ReturnToLobbyTimer);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -200,6 +222,12 @@ void ATPS_ShootGameMode::RestartExtractionMatch()
 {
 	if (!HasAuthority())
 	{
+		return;
+	}
+
+	if (bFromLobby)
+	{
+		ReturnToLobby();
 		return;
 	}
 
@@ -649,6 +677,12 @@ void ATPS_ShootGameMode::FinalizeMatch(EExtractionMatchPhase EndPhase, EExtracti
 		return;
 	}
 
+	if (bFromLobby)
+	{
+		// 留出结算阅读时间，再让整队一起返回大厅。
+		GetWorldTimerManager().SetTimer(ReturnToLobbyTimer, this, &ThisClass::ReturnToLobby, 8.f);
+	}
+
 	// 权威终止所有玩家的战斗、换弹、切枪、交互与移动，不能仅依赖客户端 UI 屏蔽输入。
 	for (TActorIterator<ATPS_ShootCharacter> It(World); It; ++It)
 	{
@@ -672,6 +706,15 @@ void ATPS_ShootGameMode::FinalizeMatch(EExtractionMatchPhase EndPhase, EExtracti
 				EnemyAIC->StopAI(TEXT("MatchEnded"));
 			}
 		}
+	}
+}
+
+void ATPS_ShootGameMode::ReturnToLobby()
+{
+	if (bFromLobby && IsMatchEnded())
+	{
+		GetWorldTimerManager().ClearTimer(ReturnToLobbyTimer);
+		GetWorld()->ServerTravel(TEXT("/Game/ThirdPerson/Maps/Lvl_Lobby"), true);
 	}
 }
 

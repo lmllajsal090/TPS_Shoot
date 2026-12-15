@@ -1,10 +1,17 @@
 # TPS_Shoot 联机功能实施计划
 
-2026-12-14 · UE 5.8 · 分支 `upgrade/ue5.8` · 对照的 Source / Config 最近提交 `78e247f`
+2026-12-15 · UE 5.8 · 分支 `upgrade/ue5.8` · 已接入四人准备室
 
 **首版交付目标**　两台 Windows 电脑运行同一份 Development 包。房主创建对局，队友输入局域网地址加入。两人能搜箱、持宝、撤离、结算和再来一局。连错地址或房主退出后，客户端能回到可操作的菜单再次加入。
 
-建议沿用两人合作 Listen Server。先完成 [M3.4 联机入口](02_Roadmap.md)，在优化前采集 M3.3 基线，再按测量结果推进 M3.1、M3.2，最后回填 M3.3。里程碑编号沿用原路线图。[原优化草案](Specs/02_Multiplayer_And_Network_Optimization.md) 中的 0 ms 和 90%+ 属于早期预期，验收采用实测结果。
+大厅采用 1 至 4 人合作 Listen Server，双机验证是第一轮验收。先完成 [M3.4 联机入口](02_Roadmap.md)，在优化前采集 M3.3 基线，再按测量结果推进 M3.1、M3.2，最后回填 M3.3。里程碑编号沿用原路线图。[原优化草案](Specs/02_Multiplayer_And_Network_Optimization.md) 中的 0 ms 和 90%+ 属于早期预期，验收采用实测结果。
+
+## 四人大厅测试入口（2026-12-15）
+
+1. 编辑器打开 `/Game/ThirdPerson/Maps/Lvl_Lobby`，选择 Play As Listen Server，人数 1 至 4。单进程 PIE 使用项目配置 `net.AllowPIESeamlessTravel=1`，改配置后重启编辑器。
+2. 房主固定在左侧，队员准备后可取消。全员准备后房主开始，3 秒内有人退出就回到等待。尝试第五人加入及开局后加入，已有成员应保持连接。
+3. 抵达扩展地图后检查每个窗口的角色、输入和 HUD。结算 8 秒后回到原座位，队员重新准备。直接运行扩展地图可继续调试原玩法。
+4. 菜单接入前，离开房间会回到本地扩展地图。跨机连接、Steam 邀请和异常断线提示单独验收。
 
 ## 1. 当前起点
 
@@ -22,7 +29,7 @@
 
 ### 第一步 · 先接通两个独立进程（M3.4）
 
-- [ ] 先用现有玩法地图验证网络。Win64 Development 包中，房主从控制台执行 `open /Game/ThirdPerson/Maps/Lvl_SciFiExtraction_Expanded?listen`。本机第二进程用 `open 127.0.0.1:7777`，双机改用房主的局域网 IPv4。以本次打包版日志中的实际监听端口为准，PIE 的 17777 仅是此前测试记录。
+- [ ] 先用准备室验证网络。Win64 Development 包中，房主从控制台执行 `open /Game/ThirdPerson/Maps/Lvl_Lobby?listen`。本机第二进程用 `open 127.0.0.1:7777`，双机改用房主的局域网 IPv4。以本次打包版日志中的实际监听端口为准，PIE 的 17777 仅是此前测试记录。
 - [ ] 核对地图至少有两处可用的出生位置。两端各控制自己的角色，各只有一套 HUD，远端可以移动、搜箱、打开背包。
 - [ ] 核对 Cook 日志。12 月 14 日编辑器日志提示 `WBP_BackpackItem` 的注释节点缺少 NodeGuid。若打包时仍出现，单独检查该蓝图并复验，记录实际影响。
 
@@ -32,17 +39,17 @@
 
 - [ ] 新增 `UTPSSessionSubsystem : UGameInstanceSubsystem`，放在 `Public/Online` 与 `Private/Online`。首版提供 `HostGame()`、`JoinByAddress()`、`LeaveGame()`、连接状态与错误委托。保留同一组 UI 接口供后续房间搜索使用。
 - [ ] 新建 `Lvl_MainMenu`，菜单使用独立的轻量 GameMode 和本地控制器。将游戏默认地图切换到菜单，明确把菜单和扩展地图纳入 Cook。提供单人开始、创建对局、输入地址加入三个入口。
-- [ ] 房主用 `OpenLevel` 携带 `listen` 打开玩法地图。客户端验证 IPv4 和可选端口后由本地 PlayerController 调用 `ClientTravel`。只接受合法地址，过滤额外 URL 选项。
+- [ ] 房主用 `OpenLevel` 携带 `listen` 打开 `Lvl_Lobby`。客户端验证 IPv4 和可选端口后由本地 PlayerController 调用 `ClientTravel`。只接受合法地址，过滤额外 URL 选项。
 - [ ] 状态流为 `Idle → Hosting / Joining → InMatch → Leaving → Idle`。发起请求后锁定重复点击。进入目标世界、确认预期网络模式和本地控制器后才标记成功。网络失败、地图跳转失败、超时统一结束本次请求，清理委托和计时器，回菜单显示可理解的原因并允许重试。多世界 PIE 只处理所属 GameInstance 的事件。
-- [ ] 建议首版最多两人，允许在 `Exploring` 阶段补位。服务端在登录流程复核人数与阶段，保留引擎原有拒绝原因。倒计时、撤离读条、结算期间拒绝新加入，重开时保障原队友能随行。断开后重新加入按新角色处理，旧背包沿用掉落规则。
+- [x] 包括房主共四席，服务端在登录流程复核人数与阶段。只允许在大厅等待期间加入。开局后不补位，旧背包沿用掉落规则。
 
-**完成条件**　两台电脑仅通过菜单入局。分别测试错误地址、重复点击、满员、对局进行中加入和失败后重试。用第三进程验证满员拒绝，已有两人继续游戏。
+**完成条件**　两台电脑仅通过菜单入局。分别测试错误地址、重复点击、满员、对局进行中加入和失败后重试。用第五进程验证满员拒绝，已有四人继续游戏。
 
 ### 第三步 · 能离开，也能连续玩（M3.4）
 
 - [ ] 客户端主动离开时只让自己返回菜单。主机继续对局，复用 `PawnLeavingGame → HandlePlayerLeaving → HandleCharacterLootDrop` 和 `Logout` 兜底。分别验证主动离开与进程意外关闭。
 - [ ] 房主离开时结束本次监听会话。客户端收到断开事件后返回菜单并提示原因。正常退出和连接异常共用清理流程，避免重复跳转。首版不做房主迁移。
-- [ ] 两端从 `MatchSummary` 显示同一结算结果。房主可点击「再来一局」，客户端可等待或离开。复用 `RestartExtractionMatch()`，补齐终局、正在跳转和重复点击检查。跳转失败后恢复可操作状态。
+- [ ] 两端从 `MatchSummary` 显示同一结算结果。从大厅进入的对局结算后自动回厅，复核 `RestartExtractionMatch()` 提前回厅和重复点击。跳转失败后恢复可操作状态。
 - [ ] 沿用 C++ 管状态与接口、独立 WBP 管表现的规范。菜单用 `USessionMenuWidget → WBP_SessionMenu`。局内退出和结算操作用独立组件挂入 `WBP_MainHUD`，复用现有撤离状态展示。背包打开时 Esc 优先关包，关包后再按 Esc 打开退出菜单。结算时先关包，再由结算界面接管焦点。
 
 **完成条件**　同一组玩家连续完成两局。第二局背包、核心、箱子、倒计时、鼠标焦点与 HUD 委托重新初始化。房主中途退出后，原客户端可直接创建新对局。
@@ -82,6 +89,6 @@
 
 ## 4. 首版完成之后
 
-需要让同一局域网内的玩家免输 IP 时，增加创建、发现、加入和销毁 LAN Session。需要跨网络邀请时，再验证 PlayFab Party 的身份、连接和打包流程。房主迁移、断线恢复原背包、独立服务器分别立项。
+需要让同一局域网内的玩家免输 IP 时，增加创建、发现、加入和销毁 LAN Session。需要跨网络邀请时，再验证 Steam 好友邀请、身份、连接和打包流程。房主迁移、断线恢复原背包、独立服务器分别立项。
 
 参考 [Epic 多人地图跳转](https://dev.epicgames.com/documentation/unreal-engine/travelling-in-multiplayer-in-unreal-engine) · [网络模拟](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-network-emulation-in-unreal-engine) · [Networking Insights](https://dev.epicgames.com/documentation/unreal-engine/networking-insights-in-unreal-engine)
