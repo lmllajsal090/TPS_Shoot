@@ -1,4 +1,14 @@
-// 只将大厅数据映射到独立的成员卡和操作控件，样式与状态文案由 UMG 资产提供。
+/**
+ * 职责：准备室纯客户端 UMG 视图基类（ULobbySeatWidget 单席卡片 + ULobbyWidget 整屏面板），样式与文案由 WBP_LobbySeat / WBP_Lobby 蓝图提供。
+ *
+ * 主要功能：
+ * - ULobbySeatWidget：根据传入的 ATPS_ShootPlayerState 刷新玩家名称与状态切换器（空位 / 房主 / 待准备 / 已准备）。
+ * - ULobbyWidget：无状态接收 ALobbyGameState 与 4 席指针数组，统一刷新 4 张席位卡、人数统计、主按钮启用态与文案切换。
+ * - 进入 Starting 阶段时启动 0.1s 本地定时器读取 ALobbyGameState::GetSecondsRemaining() 刷新倒计时显示，并在 NativeDestruct 清理定时器。
+ * - 点击主按钮 / 离开按钮仅转发意图至 ALobbyPlayerController（ServerStartGame / ServerSetReady / LeaveLobby）。
+ *
+ * 职责边界：不直接持有或修改网络状态，不自行决定开局条件，也不在本地做权限裁决。
+ */
 #pragma once
 
 #include "CoreMinimal.h"

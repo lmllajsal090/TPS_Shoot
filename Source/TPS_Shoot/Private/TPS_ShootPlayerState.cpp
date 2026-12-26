@@ -1,3 +1,8 @@
+/**
+ * 实现约定：
+ * - 无缝切图（进局/回厅）期间引擎通过 CopyProperties 将旧 PlayerState 数据迁至新实例；此处仅复制 bIsHost 与 LobbySlotIndex，不复制 bIsReady 以自动重置队员准备状态。
+ */
+
 #include "TPS_ShootPlayerState.h"
 
 #include "Net/UnrealNetwork.h"

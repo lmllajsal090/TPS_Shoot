@@ -1,3 +1,9 @@
+/**
+ * 实现约定：
+ * - 远端客户端进入大厅时 Controller、GameState 与 PlayerState 复制到达顺序不保证；通过 GameStateSetEvent + OnRep_PlayerState 兜底触发 RefreshLobby。
+ * - PreClientTravel 与 EndPlay 均调用 CloseLobby()，保证无缝切图、主动离开或异常断线时彻底释放 WBP_Lobby、委托与光标状态。
+ */
+
 #include "Lobby/LobbyPlayerController.h"
 #include "Lobby/LobbyGameMode.h"
 #include "Lobby/LobbyGameState.h"

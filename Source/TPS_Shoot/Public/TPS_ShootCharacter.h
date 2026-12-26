@@ -46,11 +46,10 @@ UCLASS(abstract)
 class ATPS_ShootCharacter : public ACharacter
 {
 	GENERATED_BODY()
-
 	
 public:
 	/** Constructor */
-	ATPS_ShootCharacter();	
+	ATPS_ShootCharacter();
 
 	FVector GetAimPoint() const;
 

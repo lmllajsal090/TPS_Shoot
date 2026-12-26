@@ -1,3 +1,10 @@
+/**
+ * 实现约定：
+ * - PreLogin 与 InitNewPlayer 双重调用 CheckAdmission()，防止并发登录时多人同时通过初审或在登录半途房主已开始倒计时。
+ * - 座位分配写在 GenericPlayerInitialization 而非 PostLogin，确保首次登录与无缝回厅（HandleSeamlessTravelPlayer）走同一套保座逻辑。
+ * - ServerTravel 携带 ?FromLobby 选项，供对局 ATPS_ShootGameMode::InitGame 识别来源以开启局中禁入与结算自动回厅。
+ */
+
 #include "Lobby/LobbyGameMode.h"
 #include "Lobby/LobbyGameState.h"
 #include "Lobby/LobbyPlayerController.h"
